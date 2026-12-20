@@ -114,17 +114,16 @@ Available Modes:
 
     elif args.mode == "train_classifier":
         from src.training.train_classifier import train_and_evaluate_classifier
-        from src.data.augmented_dataset import get_augmented_dataloader
-        from src.data.dataset import get_dataloader
+        from src.data.augmented_dataset import get_augmented_dataloader, get_eval_dataloader
 
         train_loader = get_augmented_dataloader(
-            real_manifest_path=project_path("data", "splits", "pilot_manifest.csv"),
+            real_manifest_path=project_path("data", "splits", "train_manifest.csv"),
             synthetic_manifest_path=project_path("data", "synthetic", "synthetic_manifest.csv"),
             batch_size=args.batch_size,
             is_train=True
         )
-        val_loader = get_dataloader(project_path("data", "splits", "valid_manifest.csv"), batch_size=args.batch_size, shuffle=False)
-        test_loader = get_dataloader(project_path("data", "splits", "test_manifest.csv"), batch_size=args.batch_size, shuffle=False)
+        val_loader = get_eval_dataloader(project_path("data", "splits", "valid_manifest.csv"))
+        test_loader = get_eval_dataloader(project_path("data", "splits", "test_manifest.csv"))
 
         train_and_evaluate_classifier(
             train_loader=train_loader,

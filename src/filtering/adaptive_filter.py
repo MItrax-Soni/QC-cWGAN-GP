@@ -208,7 +208,7 @@ class AdaptiveQualityFilter:
                 denorm = denormalize_tensor(res["accepted_images"][idx])
                 vutils.save_image(denorm, img_path)
                 manifest_rows.append({
-                    "image_path": img_path,
+                    "image_path": os.path.relpath(img_path, output_dir),
                     "class_id": cid,
                     "class_name": cname,
                     "is_synthetic": True

@@ -27,75 +27,115 @@ from src.training.train_classifier import train_and_evaluate_classifier
 
 
 def run_full_comparative_suite(
-    train_manifest: str = project_path("data", "splits", "pilot_manifest.csv"),
+    train_manifest: str = project_path("data", "splits", "train_manifest.csv"),
     val_manifest: str = project_path("data", "splits", "valid_manifest.csv"),
     test_manifest: str = project_path("data", "splits", "test_manifest.csv"),
     vae_manifest: str = project_path("data", "synthetic_vae", "synthetic_manifest.csv"),
     cgan_manifest: str = project_path("data", "synthetic_cgan", "synthetic_manifest.csv"),
     cwgan_raw_manifest: str = project_path("data", "synthetic_cwgan_unfiltered", "synthetic_manifest.csv"),
     cwgan_filtered_manifest: str = project_path("data", "synthetic", "synthetic_manifest.csv"),
-    epochs_per_classifier: int = 5,
-    results_dir: str = project_path("results")
+    epochs_per_classifier: int = None,
+    results_dir: str = project_path("results"),
+    train_cache: str = None,
+    val_cache: str = None,
+    test_cache: str = None,
+    seeds: list = None,
+    batch_size: int = None,
+    num_workers: int = 0,
+    regimes_to_run: list = None,
+    table_name: str = "three_architecture_comparison.csv",
+    figure_name: str = "architecture_accuracy_comparison.png"
 ) -> pd.DataFrame:
     """
     Executes all 6 classifier benchmarks and generates the complete Table 5.1 report.
+
+    Design (so each comparison isolates one factor):
+      - Every regime is evaluated on identical validation/test data with the same preprocessing.
+      - Regimes 3-6 all use traditional augmentation, so each is compared against regime 2
+        and differs from it only by the synthetic images added.
+      - Regimes 3-6 add the same number of synthetic images per minority class
+        (filtering.target_per_class in config.yaml).
+      - Each regime is trained with every seed in `seeds`; mean and std are reported.
     """
+    from src.data.augmented_dataset import get_eval_dataloader
+    from src.utils.config import load_config
+
+    cfg = load_config()
+    seeds = seeds or cfg["classifier"].get("seeds", [42])
+    batch_size = batch_size or cfg["classifier"]["batch_size"]
     os.makedirs(os.path.join(results_dir, "tables"), exist_ok=True)
     os.makedirs(os.path.join(results_dir, "figures"), exist_ok=True)
 
-    val_loader = get_dataloader(val_manifest, batch_size=32, shuffle=False)
-    test_loader = get_dataloader(test_manifest, batch_size=32, shuffle=False)
-
-    benchmarks = []
+    val_loader = get_eval_dataloader(val_manifest if not val_cache else None, val_cache, num_workers=num_workers)
+    test_loader = get_eval_dataloader(test_manifest if not test_cache else None, test_cache, num_workers=num_workers)
 
     regimes = [
         ("No Augmentation (Baseline)", None, False, "baseline"),
         ("Traditional Augmentation", None, True, "traditional"),
-        ("VAE-based Augmentation", vae_manifest, False, "vae"),
-        ("Vanilla cGAN Augmentation", cgan_manifest, False, "cgan"),
-        ("cWGAN-GP (No Filtering)", cwgan_raw_manifest, False, "cwgan_raw"),
+        ("VAE-based Augmentation", vae_manifest, True, "vae"),
+        ("Vanilla cGAN Augmentation", cgan_manifest, True, "cgan"),
+        ("cWGAN-GP (No Filtering)", cwgan_raw_manifest, True, "cwgan_raw"),
         ("cWGAN-GP + Quality Filter (Proposed)", cwgan_filtered_manifest, True, "cwgan_proposed")
     ]
+    if regimes_to_run:
+        regimes = [r for r in regimes if r[3] in regimes_to_run]
 
+    runs = []
     for name, syn_path, trad_aug, exp_tag in regimes:
-        print(f"\n=======================================================")
-        print(f"Executing Benchmark: {name}")
-        print(f"=======================================================")
-
         use_syn = require_file(syn_path, f"Synthetic manifest for '{name}'") if syn_path else None
+        for seed in seeds:
+            print(f"\n=======================================================")
+            print(f"Executing Benchmark: {name} | seed {seed}")
+            print(f"=======================================================")
 
-        train_loader = get_augmented_dataloader(
-            real_manifest_path=train_manifest,
-            synthetic_manifest_path=use_syn,
-            batch_size=32,
-            shuffle=True,
-            is_train=trad_aug
-        )
+            train_loader = get_augmented_dataloader(
+                real_manifest_path=None if train_cache else train_manifest,
+                synthetic_manifest_path=use_syn,
+                batch_size=batch_size,
+                shuffle=True,
+                is_train=trad_aug,
+                real_cache_path=train_cache,
+                num_workers=num_workers
+            )
+            res = train_and_evaluate_classifier(
+                train_loader=train_loader,
+                val_loader=val_loader,
+                test_loader=test_loader,
+                experiment_name=f"{exp_tag}_seed{seed}",
+                epochs=epochs_per_classifier,
+                seed=seed,
+                save_dir=results_dir
+            )
+            runs.append({
+                "Model": name,
+                "Tag": exp_tag,
+                "Seed": seed,
+                "Synthetic Images": train_loader.dataset.syn_len,
+                "Best Epoch": res["best_epoch"],
+                "Accuracy (%)": res["accuracy"] * 100,
+                "Macro F1 (%)": res["macro_f1"] * 100,
+                "Minority Recall (%)": res["minority_recall"] * 100,
+                "Contempt Recall (%)": res["per_class_recall"]["contempt"] * 100,
+                "Sleepy Recall (%)": res["per_class_recall"]["sleepy"] * 100,
+            })
+            pd.DataFrame(runs).round(2).to_csv(
+                os.path.join(results_dir, "tables", "benchmark_runs_per_seed.csv"), index=False)
 
-        res = train_and_evaluate_classifier(
-            train_loader=train_loader,
-            val_loader=val_loader,
-            test_loader=test_loader,
-            experiment_name=exp_tag,
-            epochs=epochs_per_classifier
-        )
+    runs_df = pd.DataFrame(runs)
+    metric_cols = ["Accuracy (%)", "Macro F1 (%)", "Minority Recall (%)", "Contempt Recall (%)", "Sleepy Recall (%)"]
+    agg = runs_df.groupby(["Model", "Tag"], sort=False).agg(
+        **{"Seeds": ("Seed", "count"), "Synthetic Images": ("Synthetic Images", "first")},
+        **{c: (c, "mean") for c in metric_cols},
+        **{c.replace(" (%)", " Std"): (c, "std") for c in metric_cols},
+    ).reset_index().round(2)
 
-        benchmarks.append({
-            "Model": name,
-            "Accuracy (%)": round(res["accuracy"] * 100, 2),
-            "Macro F1 (%)": round(res["macro_f1"] * 100, 2),
-            "Minority Recall (%)": round(res["minority_recall"] * 100, 2)
-        })
-
-    df = pd.DataFrame(benchmarks)
-    table_path = os.path.join(results_dir, "tables", "three_architecture_comparison.csv")
-    df.to_csv(table_path, index=False)
+    table_path = os.path.join(results_dir, "tables", table_name)
+    agg.drop(columns=["Tag"]).to_csv(table_path, index=False)
     print(f"\n[REPORT TABLE 5.1 SAVED] -> {table_path}\n")
-    print(df.to_string())
+    print(agg.to_string())
 
-    # Generate grouped comparison bar plot
-    plot_six_regime_comparison(df, os.path.join(results_dir, "figures", "architecture_accuracy_comparison.png"))
-    return df
+    plot_six_regime_comparison(agg, os.path.join(results_dir, "figures", figure_name))
+    return agg
 
 
 def plot_six_regime_comparison(df: pd.DataFrame, output_path: str):
@@ -106,9 +146,13 @@ def plot_six_regime_comparison(df: pd.DataFrame, output_path: str):
 
     fig, ax = plt.subplots(figsize=(12, 6.5), dpi=300)
 
-    rects1 = ax.bar(x - width, df["Accuracy (%)"], width, label="Accuracy (%)", color="#3498db")
-    rects2 = ax.bar(x, df["Macro F1 (%)"], width, label="Macro F1 (%)", color="#2ecc71")
-    rects3 = ax.bar(x + width, df["Minority Recall (%)"], width, label="Minority Recall (%)", color="#e67e22")
+    def err(col):
+        std_col = col.replace(" (%)", " Std")
+        return df[std_col].fillna(0).values if std_col in df else None
+
+    rects1 = ax.bar(x - width, df["Accuracy (%)"], width, yerr=err("Accuracy (%)"), capsize=3, label="Accuracy (%)", color="#3498db")
+    rects2 = ax.bar(x, df["Macro F1 (%)"], width, yerr=err("Macro F1 (%)"), capsize=3, label="Macro F1 (%)", color="#2ecc71")
+    rects3 = ax.bar(x + width, df["Minority Recall (%)"], width, yerr=err("Minority Recall (%)"), capsize=3, label="Minority Recall (%)", color="#e67e22")
 
     ax.set_ylabel("Metric Score (%)", fontsize=11, fontweight="bold")
     ax.set_title("Downstream Classification Generalization (Table 5.1 Benchmark Replication)", fontsize=13, fontweight="bold", pad=12)
@@ -137,4 +181,4 @@ def plot_six_regime_comparison(df: pd.DataFrame, output_path: str):
 
 
 if __name__ == "__main__":
-    run_full_comparative_suite(epochs_per_classifier=3)
+    run_full_comparative_suite()

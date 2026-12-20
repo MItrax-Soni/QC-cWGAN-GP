@@ -100,6 +100,7 @@ classifier:
   lr: 0.001
   batch_size: 64
   early_stopping_patience: 10
+  seeds: [42, 43, 44]          # each benchmark regime is trained once per seed; mean and std reported
 
 # Hardware & System Defaults
 hardware:

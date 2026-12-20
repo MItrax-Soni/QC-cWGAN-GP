@@ -29,20 +29,34 @@ def train_and_evaluate_classifier(
     val_loader: torch.utils.data.DataLoader,
     test_loader: torch.utils.data.DataLoader,
     experiment_name: str = "baseline_classifier",
-    epochs: int = 15,
-    lr: float = 0.0005,
+    epochs: Optional[int] = None,
+    lr: Optional[float] = None,
     device: Optional[torch.device] = None,
-    save_dir: str = project_path("results")
+    save_dir: str = project_path("results"),
+    patience: Optional[int] = None,
+    seed: Optional[int] = None
 ) -> Dict[str, Any]:
     """
-    Trains ResNet-18 classifier, tracks validation performance, and evaluates on test data.
+    Trains ResNet-18 classifier, keeps the best epoch by validation Macro F1 (early stopping),
+    and evaluates that model once on the held-out test split.
+    Unspecified epochs / lr / patience come from configs/config.yaml (classifier section).
     """
+    from src.utils.config import load_config
+    from src.utils.seed import set_seed
+    from src.training.early_stopping import EarlyStopping
+
+    ccfg = load_config()["classifier"]
+    epochs = epochs if epochs is not None else ccfg["epochs"]
+    lr = lr if lr is not None else ccfg["lr"]
+    patience = patience if patience is not None else ccfg["early_stopping_patience"]
+    if seed is not None:
+        set_seed(seed)
     if device is None:
         device = get_device()
 
     print(f"\n=======================================================")
     print(f"Training Downstream Classifier: '{experiment_name}'")
-    print(f"Device: {device} | Epochs: {epochs} | LR: {lr}")
+    print(f"Device: {device} | Max epochs: {epochs} | LR: {lr} | Patience: {patience} | Seed: {seed}")
     print(f"=======================================================\n")
 
     model = ResNetClassifier(num_classes=9, pretrained=True).to(device)
@@ -50,7 +64,9 @@ def train_and_evaluate_classifier(
     optimizer = optim.Adam(model.parameters(), lr=lr, weight_decay=1e-4)
 
     best_val_f1 = -1.0
+    best_epoch = 0
     best_weights = copy.deepcopy(model.state_dict())
+    stopper = EarlyStopping(patience=patience, mode="max")
 
     # 1. Training Loop
     for epoch in range(1, epochs + 1):
@@ -83,7 +99,11 @@ def train_and_evaluate_classifier(
 
         if val_f1 > best_val_f1:
             best_val_f1 = val_f1
+            best_epoch = epoch
             best_weights = copy.deepcopy(model.state_dict())
+        if stopper(val_f1):
+            print(f"Early stopping at epoch {epoch} (best epoch {best_epoch}, val Macro F1 {best_val_f1:.4f}).")
+            break
 
     # 2. Load best checkpoint and evaluate on held-out test split
     model.load_state_dict(best_weights)
@@ -102,6 +122,9 @@ def train_and_evaluate_classifier(
     print(f"Macro F1 Score:   {test_metrics['macro_f1']:.4f}")
     print(f"Minority Recall:  {test_metrics['minority_recall']*100:.2f}%\n")
 
+    test_metrics["best_epoch"] = best_epoch
+    test_metrics["best_val_macro_f1"] = best_val_f1
+    test_metrics["seed"] = seed
     return test_metrics
 
 

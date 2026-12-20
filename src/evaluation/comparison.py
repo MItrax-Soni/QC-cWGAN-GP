@@ -21,96 +21,31 @@ from src.training.train_classifier import train_and_evaluate_classifier
 
 
 def run_comparative_benchmarks(
-    train_manifest: str = project_path("data", "splits", "pilot_manifest.csv"),
+    train_manifest: str = project_path("data", "splits", "train_manifest.csv"),
     val_manifest: str = project_path("data", "splits", "valid_manifest.csv"),
     test_manifest: str = project_path("data", "splits", "test_manifest.csv"),
     synthetic_manifest: str = project_path("data", "synthetic", "synthetic_manifest.csv"),
-    epochs_per_run: int = 5,
-    results_dir: str = project_path("results")
+    epochs_per_run: int = None,
+    results_dir: str = project_path("results"),
+    **kwargs
 ) -> pd.DataFrame:
     """
-    Executes comparative classifier runs and builds the consolidated research table.
+    3-regime comparison (Baseline, Traditional Augmentation, Proposed). Runs the same
+    protocol as the full 6-regime suite (src/evaluation/run_three_model_benchmark.py).
     """
-    os.makedirs(os.path.join(results_dir, "tables"), exist_ok=True)
-    os.makedirs(os.path.join(results_dir, "figures"), exist_ok=True)
-
-    val_loader = get_dataloader(val_manifest, batch_size=32, shuffle=False)
-    test_loader = get_dataloader(test_manifest, batch_size=32, shuffle=False)
-
-    benchmarks = []
-
-    # 1. Baseline (Original)
-    print("\n>>> [Benchmark 1/3] Running Baseline Classifier...")
-    train_loader_base = get_augmented_dataloader(
-        real_manifest_path=train_manifest,
-        synthetic_manifest_path=None,
-        batch_size=32,
-        shuffle=True,
-        is_train=False  # No traditional augmentation
+    from src.evaluation.run_three_model_benchmark import run_full_comparative_suite
+    return run_full_comparative_suite(
+        train_manifest=train_manifest,
+        val_manifest=val_manifest,
+        test_manifest=test_manifest,
+        cwgan_filtered_manifest=synthetic_manifest,
+        epochs_per_classifier=epochs_per_run,
+        results_dir=results_dir,
+        regimes_to_run=["baseline", "traditional", "cwgan_proposed"],
+        table_name="comparative_results.csv",
+        figure_name="model_comparison_bar.png",
+        **kwargs
     )
-    res_base = train_and_evaluate_classifier(
-        train_loader_base, val_loader, test_loader,
-        experiment_name="baseline_original",
-        epochs=epochs_per_run
-    )
-    benchmarks.append({
-        "Method": "Baseline (Original)",
-        "Accuracy": res_base["accuracy"],
-        "Macro_F1": res_base["macro_f1"],
-        "Minority_Recall": res_base["minority_recall"]
-    })
-
-    # 2. Traditional Augmentation
-    print("\n>>> [Benchmark 2/3] Running Traditional Augmentation Classifier...")
-    train_loader_trad = get_augmented_dataloader(
-        real_manifest_path=train_manifest,
-        synthetic_manifest_path=None,
-        batch_size=32,
-        shuffle=True,
-        is_train=True  # Flips + ColorJitter
-    )
-    res_trad = train_and_evaluate_classifier(
-        train_loader_trad, val_loader, test_loader,
-        experiment_name="traditional_augmentation",
-        epochs=epochs_per_run
-    )
-    benchmarks.append({
-        "Method": "Traditional Augmentation",
-        "Accuracy": res_trad["accuracy"],
-        "Macro_F1": res_trad["macro_f1"],
-        "Minority_Recall": res_trad["minority_recall"]
-    })
-
-    # 3. Proposed Adaptive Quality-Controlled cWGAN-GP
-    print("\n>>> [Benchmark 3/3] Running Proposed Adaptive Quality-Controlled cWGAN-GP...")
-    train_loader_prop = get_augmented_dataloader(
-        real_manifest_path=train_manifest,
-        synthetic_manifest_path=require_file(synthetic_manifest, "Filtered synthetic manifest (run --mode filter first)"),
-        batch_size=32,
-        shuffle=True,
-        is_train=True
-    )
-    res_prop = train_and_evaluate_classifier(
-        train_loader_prop, val_loader, test_loader,
-        experiment_name="proposed_qc_cwgan_gp",
-        epochs=epochs_per_run
-    )
-    benchmarks.append({
-        "Method": "Proposed cWGAN-GP + Quality Filter",
-        "Accuracy": res_prop["accuracy"],
-        "Macro_F1": res_prop["macro_f1"],
-        "Minority_Recall": res_prop["minority_recall"]
-    })
-
-    df = pd.DataFrame(benchmarks)
-    out_table = os.path.join(results_dir, "tables", "comparative_results.csv")
-    df.to_csv(out_table, index=False)
-    print(f"\nComparative results table saved to: {out_table}")
-    print(df.to_string())
-
-    # Plot comparison bar chart
-    plot_comparison_chart(df, os.path.join(results_dir, "figures", "model_comparison_bar.png"))
-    return df
 
 
 def plot_comparison_chart(df: pd.DataFrame, output_path: str):
@@ -153,4 +88,4 @@ def plot_comparison_chart(df: pd.DataFrame, output_path: str):
 
 
 if __name__ == "__main__":
-    run_comparative_benchmarks(epochs_per_run=3)
+    run_comparative_benchmarks()
