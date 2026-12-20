@@ -44,7 +44,8 @@ def run_full_comparative_suite(
     num_workers: int = 0,
     regimes_to_run: list = None,
     table_name: str = "three_architecture_comparison.csv",
-    figure_name: str = "architecture_accuracy_comparison.png"
+    figure_name: str = "architecture_accuracy_comparison.png",
+    time_budget_hours: float = None
 ) -> pd.DataFrame:
     """
     Executes all 6 classifier benchmarks and generates the complete Table 5.1 report.
@@ -80,10 +81,18 @@ def run_full_comparative_suite(
     if regimes_to_run:
         regimes = [r for r in regimes if r[3] in regimes_to_run]
 
+    import time
     runs = []
+    suite_start = time.time()
     for name, syn_path, trad_aug, exp_tag in regimes:
         use_syn = require_file(syn_path, f"Synthetic manifest for '{name}'") if syn_path else None
         for seed in seeds:
+            if time_budget_hours is not None and runs:
+                elapsed = time.time() - suite_start
+                if elapsed + 1.3 * elapsed / len(runs) > time_budget_hours * 3600:
+                    print(f"[TIME BUDGET] Skipping {name} seed {seed} and later runs "
+                          f"({elapsed / 3600:.2f}h used of {time_budget_hours}h).")
+                    break
             print(f"\n=======================================================")
             print(f"Executing Benchmark: {name} | seed {seed}")
             print(f"=======================================================")
