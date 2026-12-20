@@ -2,8 +2,73 @@
 
 **Project Title:** GAN-Based Synthetic Data Augmentation for Improving Model Generalization  
 **Proposed Framework:** Adaptive Quality-Controlled Conditional Wasserstein GAN with Gradient Penalty (cWGAN-GP) for Long-Tailed Facial Expression Recognition  
-**Current Phase:** All Research Phases Completed (Phase 1 through Phase 10)  
-**Last Updated:** 2026-10-02  
+**Current Phase:** Re-running experiments on the full dataset after an audit found invalid results (see Section 0)  
+**Last Updated:** 2026-12-21  
+
+---
+
+## 0. Audit of 2026-12-21: corrections and current status
+
+An audit of the 2026-10-02 state found that the reported results cannot be used. Sections 1-5
+below are kept as the historical record of that state; their result tables are **superseded**.
+
+### 0.1 Why the earlier results are invalid
+1. **Training data:** every generative model, the filter calibration and all classifiers used
+   `pilot_manifest.csv` (450 images) instead of the 64,864-image training split. The
+   "1,000-epoch" cWGAN-GP run was 14 batches per epoch (14,000 critic steps); its Wasserstein
+   estimate and critic scores kept growing (29.6 at epoch 100, 77.1 at epoch 1000), i.e. no convergence.
+2. **Classifier evaluation preprocessing:** classifiers trained on ImageNet-normalized inputs
+   but were validated and tested on GAN-normalized ([-1, 1]) inputs.
+3. **Unfair comparison:** only the proposed regime received flips/jitter; VAE, cGAN and raw
+   cWGAN-GP regimes did not.
+4. **Filter configuration ignored:** code hardcoded quantile 0.25, cosine [0.20, 0.95] and
+   Hamming 4 instead of the documented 0.35, [0.30, 0.85] and 6. Stage 2 rejected nothing
+   (post-ReLU ResNet features make all cosines high). Stage 3 never compared against real faces.
+5. **Silent fallbacks:** missing checkpoints produced samples from random weights; the
+   ablation table fell back to hardcoded numbers (40/20/20/20/12, which is the committed table);
+   missing synthetic manifests silently turned GAN regimes into baselines.
+6. The README and this file reported different numbers for the same regimes.
+
+### 0.2 Code changes (git history on branch `fix/portable-paths-strict-checkpoints`)
+- Portable paths (`src/utils/paths.py`); missing checkpoints/data raise errors.
+- Face cache (`src/data/face_cache.py`): faces cropped/resized once; tensors identical to the
+  original loader (verified: max difference 0).
+- GPU auto-detection that still falls back to CPU on unsupported GPUs (GT 710).
+- Time-budgeted, resumable training for Kaggle sessions; RNG-state restore fixed on GPU.
+- Filter: config-driven; Stage 2 bounds calibrated per class on validation faces
+  (5th-99th percentile of nearest-real-neighbour cosine similarity); Stage 3 checks real
+  minority training faces; ImageNet normalization before ResNet features; 6,000 candidates
+  -> 2,000 kept per minority class.
+- Benchmark: identical preprocessing for train/val/test; all synthetic regimes use
+  traditional augmentation and the same number of synthetic images; 3 seeds per regime,
+  mean and std reported; classifier settings from config (lr 0.001, batch 64, up to 50
+  epochs, early stopping patience 10).
+
+**Methodological deviations to report:** Stage 2 uses validation-calibrated bounds instead of
+the fixed [0.30, 0.85]; Stage 4 config label corrected to the implemented greedy max-min
+algorithm (it said k-medoids); cWGAN-GP is trained for ~250 epochs on the full split
+(~250k critic steps) rather than 1,000 epochs, because of the GPU budget.
+
+### 0.3 Tests
+`python -m unittest discover -s tests`: 21 tests, all passing; 2 skipped locally
+(full dataset and synthetic data not present on this machine).
+
+### 0.4 Experiment status
+| Step | Status |
+|---|---|
+| Face caches (train/valid/test) | Done on Kaggle (run0), 20 min |
+| cWGAN-GP timing run, 2 epochs, full data | Done: 147 s/epoch on Tesla T4 |
+| cWGAN-GP, full data, target 250 epochs | Running on Kaggle (`qc-cwgan-gp-run1`) |
+| VAE and cGAN baselines, full data | Not started |
+| Filtering + baseline synthetic sets | Not started |
+| 6-regime benchmark, 3 seeds | Not started |
+| README / report tables | To be regenerated from the new CSVs |
+
+### 0.5 Next steps
+1. Inspect run1 metrics and samples; continue cWGAN-GP if not converged and budget allows.
+2. Train VAE and cGAN baselines (`STAGES = ["vae", "cgan"]`).
+3. Run `synth`, then `bench` (internet enabled for ResNet-18 weights).
+4. Replace result tables in README/report with the new outputs, including the seed std.
 
 ---
 

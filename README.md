@@ -88,6 +88,10 @@ The empirical audit discovered an **imbalance ratio of 13.16:1**, where `natural
 
 ## 5. Experimental Results
 
+> **Superseded (2026-12-21):** the numbers in this section came from runs on a 450-image pilot
+> split with a train/test preprocessing mismatch and other bugs (see `IMPLEMENTATION_STATUS.md`,
+> Section 0). They will be replaced by the full-dataset results. Do not cite them.
+
 Downstream evaluation was conducted by training a ResNet-18 emotion classifier on identical held-out test splits (1,700 images) across different augmentation regimes:
 
 ### 5.1 Comparative Benchmark Table
