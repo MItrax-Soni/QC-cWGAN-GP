@@ -9,6 +9,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from src.models.resnet_classifier import gan_to_imagenet
+
 
 class DiversityFilter:
     """
@@ -19,13 +21,15 @@ class DiversityFilter:
         self.feature_extractor = feature_extractor.to(device)
         self.device = device
 
-    def extract_features(self, images: torch.Tensor) -> torch.Tensor:
-        """Extracts normalized 512-dim features."""
+    def extract_features(self, images: torch.Tensor, batch_size: int = 256) -> torch.Tensor:
+        """Extracts L2-normalized 512-dim features from GAN-domain images in [-1, 1]."""
         self.feature_extractor.eval()
+        out = []
         with torch.no_grad():
-            feats = self.feature_extractor.extract_features(images.to(self.device))
-            norm_feats = F.normalize(feats, p=2, dim=1)
-        return norm_feats.cpu()
+            for i in range(0, images.size(0), batch_size):
+                x = gan_to_imagenet(images[i:i + batch_size].to(self.device))
+                out.append(F.normalize(self.feature_extractor.extract_features(x), p=2, dim=1).cpu())
+        return torch.cat(out)
 
     def select_diverse_subset(
         self,
@@ -52,29 +56,19 @@ class DiversityFilter:
         dist_to_centroid = torch.norm(features - centroid, dim=1)
         first_idx = int(torch.argmin(dist_to_centroid).item())
 
+        # 2. Greedily add the candidate whose minimum distance to the selected pool is largest
+        #    (vectorized: keep each candidate's running minimum distance to the pool).
         selected = [first_idx]
-        remaining = set(range(num_candidates))
-        remaining.remove(first_idx)
-
-        # Precompute distance matrix: (P, P)
-        dist_matrix = torch.cdist(features, features, p=2)
-
-        # 2. Greedily select samples that maximize min distance to already selected pool
-        while len(selected) < target_count and len(remaining) > 0:
-            best_cand = None
-            max_min_dist = -1.0
-
-            for cand in remaining:
-                # Minimum distance from candidate to any already selected sample
-                dists_to_selected = dist_matrix[cand, selected]
-                min_dist = torch.min(dists_to_selected).item()
-
-                if min_dist > max_min_dist:
-                    max_min_dist = min_dist
-                    best_cand = cand
-
-            selected.append(best_cand)
-            remaining.remove(best_cand)
+        min_dist = torch.cdist(features, features[first_idx:first_idx + 1], p=2).squeeze(1)
+        min_dist[first_idx] = -1.0
+        while len(selected) < target_count:
+            best = int(torch.argmax(min_dist).item())
+            selected.append(best)
+            d_new = torch.cdist(features, features[best:best + 1], p=2).squeeze(1)
+            min_dist = torch.minimum(min_dist, d_new)
+            min_dist[selected] = -1.0
+        chosen = set(selected)
+        remaining = [i for i in range(num_candidates) if i not in chosen]
 
         selected_indices = torch.tensor(selected, dtype=torch.long)
         unselected_indices = torch.tensor(list(remaining), dtype=torch.long)

@@ -66,18 +66,30 @@ training:
 
 # Quality Filtering Stages
 filtering:
+  minority_classes: [1, 7]      # contempt (2,543 train faces), sleepy (1,051 train faces)
+  candidates_per_class: 6000    # generated per minority class before filtering
+  target_per_class: 2000        # kept per class after Stage 4 (diversity selection)
   stage1_critic:
     method: "percentile"
     validation_quantile: 0.35
   stage2_similarity:
-    max_cosine_similarity: 0.85
+    # Bounds are calibrated per class on held-out validation faces: the nearest-real-neighbour
+    # cosine similarity of each validation face to the training reference pool gives a
+    # distribution; synthetic faces must fall between its lower and upper quantiles.
+    # (Fixed bounds do not work: post-ReLU ResNet features make all cosines high.)
+    method: "validation_quantile"
+    lower_quantile: 0.05
+    upper_quantile: 0.99
+    reference_pool_per_class: 2000
+    min_cosine: 0.30            # used only when method == "fixed"
+    max_cosine: 0.85            # used only when method == "fixed"
     feature_extractor: "resnet18"
   stage3_duplicate:
     hash_algorithm: "phash"
-    max_hamming_distance: 6
+    max_hamming_distance: 6     # against real minority training faces and accepted synthetic faces
   stage4_diversity:
-    algorithm: "k_medoids"
-    diversity_metric: "cosine"
+    algorithm: "greedy_max_min"
+    diversity_metric: "euclidean_on_l2_normalized_features"
 
 # Classifier Settings
 classifier:
