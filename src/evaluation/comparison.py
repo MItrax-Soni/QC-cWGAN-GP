@@ -14,18 +14,19 @@ import matplotlib.pyplot as plt
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path, require_file
 from src.data.dataset import get_dataloader
 from src.data.augmented_dataset import get_augmented_dataloader
 from src.training.train_classifier import train_and_evaluate_classifier
 
 
 def run_comparative_benchmarks(
-    train_manifest: str = r"d:\Projects\GAN\data\splits\pilot_manifest.csv",
-    val_manifest: str = r"d:\Projects\GAN\data\splits\valid_manifest.csv",
-    test_manifest: str = r"d:\Projects\GAN\data\splits\test_manifest.csv",
-    synthetic_manifest: str = r"d:\Projects\GAN\data\synthetic\synthetic_manifest.csv",
+    train_manifest: str = project_path("data", "splits", "pilot_manifest.csv"),
+    val_manifest: str = project_path("data", "splits", "valid_manifest.csv"),
+    test_manifest: str = project_path("data", "splits", "test_manifest.csv"),
+    synthetic_manifest: str = project_path("data", "synthetic", "synthetic_manifest.csv"),
     epochs_per_run: int = 5,
-    results_dir: str = r"d:\Projects\GAN\results"
+    results_dir: str = project_path("results")
 ) -> pd.DataFrame:
     """
     Executes comparative classifier runs and builds the consolidated research table.
@@ -84,7 +85,7 @@ def run_comparative_benchmarks(
     print("\n>>> [Benchmark 3/3] Running Proposed Adaptive Quality-Controlled cWGAN-GP...")
     train_loader_prop = get_augmented_dataloader(
         real_manifest_path=train_manifest,
-        synthetic_manifest_path=synthetic_manifest if os.path.exists(synthetic_manifest) else None,
+        synthetic_manifest_path=require_file(synthetic_manifest, "Filtered synthetic manifest (run --mode filter first)"),
         batch_size=32,
         shuffle=True,
         is_train=True

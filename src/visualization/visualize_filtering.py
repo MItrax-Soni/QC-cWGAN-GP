@@ -11,11 +11,13 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from PIL import Image
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 
 
 def plot_filtering_stages_comparison(
-    synthetic_dir: str = r"d:\Projects\GAN\data\synthetic",
-    output_path: str = r"d:\Projects\GAN\results\figures\filtering_stages_comparison.png"
+    synthetic_dir: str = project_path("data", "synthetic"),
+    output_path: str = project_path("results", "figures", "filtering_stages_comparison.png")
 ):
     classes = ["contempt", "sleepy"]
     fig, axes = plt.subplots(len(classes), 6, figsize=(14, 5.5), dpi=300)

@@ -88,3 +88,38 @@ def save_checkpoint(
         torch.save(state, hist_path)
 
     return latest_path
+
+
+# State-dict keys used by the different trainers in this project.
+GENERATOR_STATE_KEYS = ("generator_state", "generator_state_dict")  # cWGAN-GP, cGAN
+CRITIC_STATE_KEYS = ("critic_state", "critic_state_dict")
+VAE_STATE_KEYS = ("model_state_dict",)
+
+
+def load_model_weights(
+    model: nn.Module,
+    checkpoint_path: str,
+    candidate_keys: tuple,
+    device: torch.device = None,
+) -> Dict[str, Any]:
+    """
+    Loads trained weights into `model`, failing loudly if they are unavailable.
+
+    Never falls back to randomly initialised weights: samples or metrics produced
+    from an untrained model would be silently invalid.
+    """
+    if not os.path.isfile(checkpoint_path):
+        raise FileNotFoundError(
+            f"Checkpoint not found: {checkpoint_path}\n"
+            "Train the model first or pass the correct checkpoint path. "
+            "Refusing to continue with untrained (random) weights."
+        )
+    ckpt = torch.load(checkpoint_path, map_location=device or "cpu", weights_only=False)
+    for key in candidate_keys:
+        if key in ckpt:
+            model.load_state_dict(ckpt[key])
+            return ckpt
+    raise KeyError(
+        f"None of the keys {candidate_keys} were found in checkpoint {checkpoint_path}. "
+        f"Available keys: {sorted(ckpt.keys()) if isinstance(ckpt, dict) else type(ckpt).__name__}"
+    )

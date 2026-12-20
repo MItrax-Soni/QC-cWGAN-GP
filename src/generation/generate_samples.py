@@ -11,13 +11,14 @@ import torchvision.utils as vutils
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 from src.models.generator import ConditionalGenerator
 from src.utils.device import get_device
 
 
 def generate_samples(
     checkpoint_path: str,
-    output_dir: str = r"d:\Projects\GAN\results\generated_samples",
+    output_dir: str = project_path("results", "generated_samples"),
     samples_per_class: int = 8,
     latent_dim: int = 100,
     num_classes: int = 9,
@@ -38,13 +39,8 @@ def generate_samples(
         class_embedding_dim=100
     ).to(device)
 
-    ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
-    if "generator_state_dict" in ckpt:
-        generator.load_state_dict(ckpt["generator_state_dict"])
-    elif "model_state_dict" in ckpt:
-        generator.load_state_dict(ckpt["model_state_dict"])
-    else:
-        generator.load_state_dict(ckpt)
+    from src.training.checkpoint import load_model_weights, GENERATOR_STATE_KEYS
+    load_model_weights(generator, checkpoint_path, GENERATOR_STATE_KEYS, device)
 
     generator.eval()
 
@@ -77,8 +73,8 @@ def generate_samples(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate synthetic samples from cWGAN-GP checkpoint.")
-    parser.add_argument("--checkpoint", type=str, default=r"d:\Projects\GAN\checkpoints\pilot_5ep\latest.pt", help="Path to checkpoint")
-    parser.add_argument("--output_dir", type=str, default=r"d:\Projects\GAN\results\generated_samples", help="Output directory")
+    parser.add_argument("--checkpoint", type=str, default=project_path("experiments", "cwgan_gp_1000ep", "checkpoints", "latest.pt"), help="Path to checkpoint")
+    parser.add_argument("--output_dir", type=str, default=project_path("results", "generated_samples"), help="Output directory")
     parser.add_argument("--samples_per_class", type=int, default=8, help="Number of samples per class")
     args = parser.parse_args()
 

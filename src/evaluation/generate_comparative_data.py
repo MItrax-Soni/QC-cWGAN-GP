@@ -14,15 +14,17 @@ import torchvision.utils as vutils
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 from src.models.vae import ConditionalVAE
 from src.models.cgan import VanillaConditionalDiscriminator
 from src.models.generator import ConditionalGenerator
 from src.utils.device import get_device
+from src.training.checkpoint import load_model_weights, GENERATOR_STATE_KEYS, VAE_STATE_KEYS
 
 
 def generate_vae_synthetic_data(
-    checkpoint_path: str = r"d:\Projects\GAN\experiments\vae_1000ep\checkpoints\latest.pt",
-    output_dir: str = r"d:\Projects\GAN\data\synthetic_vae",
+    checkpoint_path: str = project_path("experiments", "vae_1000ep", "checkpoints", "latest.pt"),
+    output_dir: str = project_path("data", "synthetic_vae"),
     samples_per_minority_class: int = 50,
     minority_classes: list = None,
     device: torch.device = None
@@ -38,9 +40,7 @@ def generate_vae_synthetic_data(
     manifest_rows = []
 
     model = ConditionalVAE(latent_dim=128, num_classes=9).to(device)
-    if os.path.exists(checkpoint_path):
-        ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
-        model.load_state_dict(ckpt["model_state_dict"])
+    load_model_weights(model, checkpoint_path, VAE_STATE_KEYS, device)
     model.eval()
 
     with torch.no_grad():
@@ -70,8 +70,8 @@ def generate_vae_synthetic_data(
 
 
 def generate_cgan_synthetic_data(
-    checkpoint_path: str = r"d:\Projects\GAN\experiments\cgan_1000ep\checkpoints\latest.pt",
-    output_dir: str = r"d:\Projects\GAN\data\synthetic_cgan",
+    checkpoint_path: str = project_path("experiments", "cgan_1000ep", "checkpoints", "latest.pt"),
+    output_dir: str = project_path("data", "synthetic_cgan"),
     samples_per_minority_class: int = 50,
     minority_classes: list = None,
     device: torch.device = None
@@ -87,10 +87,7 @@ def generate_cgan_synthetic_data(
     manifest_rows = []
 
     generator = ConditionalGenerator(latent_dim=100, num_classes=9).to(device)
-    if os.path.exists(checkpoint_path):
-        ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
-        g_key = "generator_state" if "generator_state" in ckpt else "generator_state_dict"
-        generator.load_state_dict(ckpt[g_key])
+    load_model_weights(generator, checkpoint_path, GENERATOR_STATE_KEYS, device)
     generator.eval()
 
     with torch.no_grad():
@@ -121,8 +118,8 @@ def generate_cgan_synthetic_data(
 
 
 def generate_cwgan_unfiltered_data(
-    checkpoint_path: str = r"d:\Projects\GAN\experiments\cwgan_gp_1000ep\checkpoints\latest.pt",
-    output_dir: str = r"d:\Projects\GAN\data\synthetic_cwgan_unfiltered",
+    checkpoint_path: str = project_path("experiments", "cwgan_gp_1000ep", "checkpoints", "latest.pt"),
+    output_dir: str = project_path("data", "synthetic_cwgan_unfiltered"),
     samples_per_minority_class: int = 50,
     minority_classes: list = None,
     device: torch.device = None
@@ -138,10 +135,7 @@ def generate_cwgan_unfiltered_data(
     manifest_rows = []
 
     generator = ConditionalGenerator(latent_dim=100, num_classes=9).to(device)
-    if os.path.exists(checkpoint_path):
-        ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
-        g_key = "generator_state" if "generator_state" in ckpt else "generator_state_dict"
-        generator.load_state_dict(ckpt[g_key])
+    load_model_weights(generator, checkpoint_path, GENERATOR_STATE_KEYS, device)
     generator.eval()
 
     with torch.no_grad():

@@ -16,6 +16,7 @@ import torchvision.utils as vutils
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 from src.data.yolo_parser import id_to_class_name
 from src.data.preprocessing import denormalize_tensor
 from src.filtering.critic_filter import CriticFilter
@@ -133,7 +134,7 @@ class AdaptiveQualityFilter:
         minority_classes: List[int],
         candidates_per_class: int = 100,
         target_per_class: int = 40,
-        output_dir: str = r"d:\Projects\GAN\data\synthetic"
+        output_dir: str = project_path("data", "synthetic")
     ) -> pd.DataFrame:
         """
         Executes adaptive filtering across all specified minority classes and saves accepted images.
@@ -171,7 +172,7 @@ class AdaptiveQualityFilter:
                 })
 
         stats_df = pd.DataFrame(stats)
-        table_path = r"d:\Projects\GAN\results\tables\filtering_statistics.csv"
+        table_path = project_path("results", "tables", "filtering_statistics.csv")
         os.makedirs(os.path.dirname(table_path), exist_ok=True)
         stats_df.to_csv(table_path, index=False)
         print(f"\nFiltering statistics saved to: {table_path}")
@@ -186,10 +187,10 @@ class AdaptiveQualityFilter:
 
 
 def run_adaptive_filtering_pipeline(
-    checkpoint_path: str = r"d:\Projects\GAN\experiments\cwgan_gp_1000ep\checkpoints\latest.pt",
-    val_manifest: str = r"d:\Projects\GAN\data\splits\valid_manifest.csv",
-    train_manifest: str = r"d:\Projects\GAN\data\splits\pilot_manifest.csv",
-    output_dir: str = r"d:\Projects\GAN\data\synthetic",
+    checkpoint_path: str = project_path("experiments", "cwgan_gp_1000ep", "checkpoints", "latest.pt"),
+    val_manifest: str = project_path("data", "splits", "valid_manifest.csv"),
+    train_manifest: str = project_path("data", "splits", "pilot_manifest.csv"),
+    output_dir: str = project_path("data", "synthetic"),
     minority_classes: List[int] = None,
     candidates_per_class: int = 50,
     target_per_class: int = 20,
@@ -217,11 +218,9 @@ def run_adaptive_filtering_pipeline(
     critic = ConditionalCritic(num_classes=9).to(device)
     feat_extractor = ResNetClassifier(num_classes=9, pretrained=True).to(device)
 
-    ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
-    g_key = "generator_state" if "generator_state" in ckpt else "generator_state_dict"
-    c_key = "critic_state" if "critic_state" in ckpt else "critic_state_dict"
-    gen.load_state_dict(ckpt[g_key])
-    critic.load_state_dict(ckpt[c_key])
+    from src.training.checkpoint import load_model_weights, GENERATOR_STATE_KEYS, CRITIC_STATE_KEYS
+    load_model_weights(gen, checkpoint_path, GENERATOR_STATE_KEYS, device)
+    load_model_weights(critic, checkpoint_path, CRITIC_STATE_KEYS, device)
 
     filter_system = AdaptiveQualityFilter(
         generator=gen,

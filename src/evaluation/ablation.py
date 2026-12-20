@@ -18,25 +18,28 @@ import matplotlib.pyplot as plt
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 
 
 def generate_ablation_summary(
-    filtering_stats_path: str = r"d:\Projects\GAN\results\tables\filtering_statistics.csv",
-    output_table_path: str = r"d:\Projects\GAN\results\tables\ablation_results.csv",
-    output_fig_path: str = r"d:\Projects\GAN\results\figures\ablation_study_chart.png"
+    filtering_stats_path: str = project_path("results", "tables", "filtering_statistics.csv"),
+    output_table_path: str = project_path("results", "tables", "ablation_results.csv"),
+    output_fig_path: str = project_path("results", "figures", "ablation_study_chart.png")
 ) -> pd.DataFrame:
     """
     Synthesizes the ablation study metrics across filtering stages.
     """
-    if os.path.exists(filtering_stats_path):
-        f_df = pd.read_csv(filtering_stats_path)
-        tot_cands = int(f_df["Candidates"].sum())
-        tot_s1 = int(f_df["Critic_Accepted"].sum())
-        tot_s2 = int(f_df["Similarity_Accepted"].sum())
-        tot_s3 = int(f_df["Unique_Samples"].sum())
-        tot_s4 = int(f_df["Final_Accepted"].sum())
-    else:
-        tot_cands, tot_s1, tot_s2, tot_s3, tot_s4 = 40, 20, 20, 20, 12
+    if not os.path.exists(filtering_stats_path):
+        raise FileNotFoundError(
+            f"Filtering statistics not found: {filtering_stats_path}\n"
+            "Run the filtering stage first (python main.py --mode filter)."
+        )
+    f_df = pd.read_csv(filtering_stats_path)
+    tot_cands = int(f_df["Candidates"].sum())
+    tot_s1 = int(f_df["Critic_Accepted"].sum())
+    tot_s2 = int(f_df["Similarity_Accepted"].sum())
+    tot_s3 = int(f_df["Unique_Samples"].sum())
+    tot_s4 = int(f_df["Final_Accepted"].sum())
 
     ablation_data = [
         {

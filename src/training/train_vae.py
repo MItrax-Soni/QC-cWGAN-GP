@@ -15,20 +15,21 @@ import torchvision.utils as vutils
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 from src.models.vae import ConditionalVAE, compute_vae_loss
 from src.data.dataset import get_dataloader
 from src.utils.device import get_device
 
 
 def train_vae(
-    manifest_path: str = r"d:\Projects\GAN\data\splits\pilot_manifest.csv",
+    manifest_path: str = project_path("data", "splits", "pilot_manifest.csv"),
     epochs: int = 1000,
     batch_size: int = 32,
     lr: float = 0.0005,
     latent_dim: int = 128,
     sample_interval: int = 50,
     historical_interval: int = 100,
-    output_dir: str = r"d:\Projects\GAN\experiments\vae_1000ep",
+    output_dir: str = project_path("experiments", "vae_1000ep"),
     device: torch.device = None
 ):
     """
@@ -145,7 +146,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train Conditional VAE Baseline.")
     parser.add_argument("--epochs", type=int, default=1000, help="Number of epochs")
     parser.add_argument("--batch_size", type=int, default=32, help="Batch size")
-    parser.add_argument("--manifest", type=str, default=r"d:\Projects\GAN\data\splits\pilot_manifest.csv", help="Manifest path")
+    parser.add_argument("--manifest", type=str, default=project_path("data", "splits", "pilot_manifest.csv"), help="Manifest path")
     args = parser.parse_args()
 
     train_vae(manifest_path=args.manifest, epochs=args.epochs, batch_size=args.batch_size)

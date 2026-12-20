@@ -15,6 +15,7 @@ import torch.optim as optim
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path, DATASET_ZIP, CONFIG_PATH
 from src.utils.device import get_device, get_device_info
 from src.utils.logger import ExperimentLogger
 from src.models.generator import ConditionalGenerator
@@ -41,9 +42,9 @@ class GracefulKiller:
 
 
 def train_cwgan_gp(
-    manifest_path: str = r"d:\Projects\GAN\data\splits\pilot_manifest.csv",
-    zip_path: str = r"C:\Users\mitra\Downloads\archive.zip",
-    config_path: str = r"d:\Projects\GAN\configs\config.yaml",
+    manifest_path: str = project_path("data", "splits", "pilot_manifest.csv"),
+    zip_path: str = DATASET_ZIP,
+    config_path: str = CONFIG_PATH,
     experiment_id: str = "pilot_run",
     epochs: Optional[int] = None,
     batch_size: Optional[int] = None,
@@ -85,7 +86,7 @@ def train_cwgan_gp(
     print(f"=======================================================\n")
 
     # 2. Setup Directories and Logging
-    exp_dir = os.path.join(r"d:\Projects\GAN\experiments", experiment_id)
+    exp_dir = os.path.join(project_path("experiments"), experiment_id)
     ckpt_dir = os.path.join(exp_dir, "checkpoints")
     samples_dir = os.path.join(exp_dir, "samples")
     os.makedirs(ckpt_dir, exist_ok=True)

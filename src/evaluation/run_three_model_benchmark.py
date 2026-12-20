@@ -20,21 +20,22 @@ import matplotlib.pyplot as plt
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path, require_file
 from src.data.dataset import get_dataloader
 from src.data.augmented_dataset import get_augmented_dataloader
 from src.training.train_classifier import train_and_evaluate_classifier
 
 
 def run_full_comparative_suite(
-    train_manifest: str = r"d:\Projects\GAN\data\splits\pilot_manifest.csv",
-    val_manifest: str = r"d:\Projects\GAN\data\splits\valid_manifest.csv",
-    test_manifest: str = r"d:\Projects\GAN\data\splits\test_manifest.csv",
-    vae_manifest: str = r"d:\Projects\GAN\data\synthetic_vae\synthetic_manifest.csv",
-    cgan_manifest: str = r"d:\Projects\GAN\data\synthetic_cgan\synthetic_manifest.csv",
-    cwgan_raw_manifest: str = r"d:\Projects\GAN\data\synthetic_cwgan_unfiltered\synthetic_manifest.csv",
-    cwgan_filtered_manifest: str = r"d:\Projects\GAN\data\synthetic\synthetic_manifest.csv",
+    train_manifest: str = project_path("data", "splits", "pilot_manifest.csv"),
+    val_manifest: str = project_path("data", "splits", "valid_manifest.csv"),
+    test_manifest: str = project_path("data", "splits", "test_manifest.csv"),
+    vae_manifest: str = project_path("data", "synthetic_vae", "synthetic_manifest.csv"),
+    cgan_manifest: str = project_path("data", "synthetic_cgan", "synthetic_manifest.csv"),
+    cwgan_raw_manifest: str = project_path("data", "synthetic_cwgan_unfiltered", "synthetic_manifest.csv"),
+    cwgan_filtered_manifest: str = project_path("data", "synthetic", "synthetic_manifest.csv"),
     epochs_per_classifier: int = 5,
-    results_dir: str = r"d:\Projects\GAN\results"
+    results_dir: str = project_path("results")
 ) -> pd.DataFrame:
     """
     Executes all 6 classifier benchmarks and generates the complete Table 5.1 report.
@@ -61,7 +62,7 @@ def run_full_comparative_suite(
         print(f"Executing Benchmark: {name}")
         print(f"=======================================================")
 
-        use_syn = syn_path if (syn_path and os.path.exists(syn_path)) else None
+        use_syn = require_file(syn_path, f"Synthetic manifest for '{name}'") if syn_path else None
 
         train_loader = get_augmented_dataloader(
             real_manifest_path=train_manifest,

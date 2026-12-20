@@ -12,14 +12,15 @@ import matplotlib.pyplot as plt
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 from src.data.dataset import FacialExpressionDataset
 from src.data.preprocessing import denormalize_tensor
 from src.data.yolo_parser import id_to_class_name
 
 
 def verify_and_plot_sample_crops(
-    manifest_path: str = r"d:\Projects\GAN\data\splits\pilot_manifest.csv",
-    output_path: str = r"d:\Projects\GAN\results\figures\sample_face_crops_grid.png"
+    manifest_path: str = project_path("data", "splits", "pilot_manifest.csv"),
+    output_path: str = project_path("results", "figures", "sample_face_crops_grid.png")
 ):
     print("Loading pilot dataset for visual verification...")
     dataset = FacialExpressionDataset(manifest=manifest_path, image_size=64)

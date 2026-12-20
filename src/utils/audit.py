@@ -16,6 +16,8 @@ from PIL import Image
 
 import torch
 import yaml
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path, DATASET_ZIP, PROJECT_ROOT
 
 
 def audit_system_environment():
@@ -59,7 +61,9 @@ def audit_system_environment():
 
     # Storage
     env["storage"] = {}
-    for drive in ["C:\\", "D:\\"]:
+    # Audit the drive holding the project, plus the system drive.
+    drives = {os.path.splitdrive(str(PROJECT_ROOT))[0] + os.sep, os.path.splitdrive(os.path.expanduser("~"))[0] + os.sep}
+    for drive in sorted(drives):
         if os.path.exists(drive):
             u = shutil.disk_usage(drive)
             env["storage"][drive] = {
@@ -204,26 +208,28 @@ def audit_dataset(zip_path: str):
 
 def main():
     print("Executing Phase 1: Environment & Dataset Audit...")
-    os.makedirs(r"d:\Projects\GAN\results\reports", exist_ok=True)
+    os.makedirs(project_path("results", "reports"), exist_ok=True)
     
     # 1. Environment audit
     env_data = audit_system_environment()
-    env_file = r"d:\Projects\GAN\results\reports\environment_audit.json"
+    env_file = project_path("results", "reports", "environment_audit.json")
     with open(env_file, "w") as f:
         json.dump(env_data, f, indent=2)
     print(f"Environment audit saved to: {env_file}")
     
     # 2. Dataset audit
-    zip_path = r"C:\Users\mitra\Downloads\archive.zip"
+    zip_path = DATASET_ZIP
     ds_data = audit_dataset(zip_path)
-    ds_file = r"d:\Projects\GAN\results\reports\dataset_audit.json"
+    ds_file = project_path("results", "reports", "dataset_audit.json")
     with open(ds_file, "w") as f:
         json.dump(ds_data, f, indent=2)
     print(f"Dataset audit saved to: {ds_file}")
     
     print("\n--- SUMMARY OF FINDINGS ---")
     print(f"RAM: Total {env_data['ram']['total_gb']} GB, Available {env_data['ram']['available_gb']} GB (Load: {env_data['ram']['used_percent']}%)")
-    print(f"Disk D: Total {env_data['storage']['D:\\']['total_gb']} GB, Free {env_data['storage']['D:\\']['free_gb']} GB")
+    project_drive = os.path.splitdrive(str(PROJECT_ROOT))[0] + os.sep
+    disk = env_data["storage"].get(project_drive, {})
+    print(f"Project disk {project_drive}: Total {disk.get('total_gb')} GB, Free {disk.get('free_gb')} GB")
     print(f"PyTorch: {env_data['pytorch']['version']}, Device: {env_data['gpu']['active_device']}")
     print(f"Dataset Total: {ds_data['total_files']} files across {ds_data['num_classes']} classes")
     print(f"Train split: {ds_data['splits']['train']['images']} images")

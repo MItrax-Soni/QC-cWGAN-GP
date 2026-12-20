@@ -13,6 +13,7 @@ import torch.optim as optim
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from src.utils.paths import project_path
 from src.models.generator import ConditionalGenerator
 from src.models.critic import ConditionalCritic
 from src.training.checkpoint import save_checkpoint, capture_rng_states, restore_rng_states
@@ -22,7 +23,7 @@ from src.training.resume import load_checkpoint, find_latest_checkpoint
 class TestCheckpointAndResume(unittest.TestCase):
 
     def setUp(self):
-        self.test_dir = r"d:\Projects\GAN\tests\test_ckpt_dir"
+        self.test_dir = project_path("tests", "test_ckpt_dir")
         os.makedirs(self.test_dir, exist_ok=True)
         self.device = torch.device("cpu")
 

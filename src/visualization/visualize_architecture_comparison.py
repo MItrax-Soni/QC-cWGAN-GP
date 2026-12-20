@@ -18,14 +18,15 @@ import numpy as np
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 
 
 def generate_architecture_comparison_panel(
-    real_sample_dir: str = r"d:\Projects\GAN\results\figures",
-    vae_dir: str = r"d:\Projects\GAN\data\synthetic_vae\contempt",
-    cgan_dir: str = r"d:\Projects\GAN\data\synthetic_cgan\contempt",
-    cwgan_filtered_dir: str = r"d:\Projects\GAN\data\synthetic\contempt",
-    output_fig_path: str = r"d:\Projects\GAN\results\figures\architecture_comparison_faces.png",
+    real_sample_dir: str = project_path("results", "figures"),
+    vae_dir: str = project_path("data", "synthetic_vae", "contempt"),
+    cgan_dir: str = project_path("data", "synthetic_cgan", "contempt"),
+    cwgan_filtered_dir: str = project_path("data", "synthetic", "contempt"),
+    output_fig_path: str = project_path("results", "figures", "architecture_comparison_faces.png"),
     num_samples: int = 6
 ):
     """
@@ -93,7 +94,7 @@ def _load_images_from_dir(directory: str, n: int):
 
 def _get_real_pilot_images(n: int, target_class: int = 1):
     """Loads real cropped faces from pilot manifest for target class."""
-    manifest_path = r"d:\Projects\GAN\data\splits\pilot_manifest.csv"
+    manifest_path = project_path("data", "splits", "pilot_manifest.csv")
     if not os.path.exists(manifest_path):
         return [None] * n
     from src.data.dataset import FacialExpressionDataset

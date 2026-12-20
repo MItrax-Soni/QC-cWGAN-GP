@@ -17,6 +17,7 @@ from torch.utils.data import Dataset, DataLoader
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import DATASET_ZIP
 from src.data.yolo_parser import yolo_to_pixel_box
 from src.data.preprocessing import crop_face_region, get_gan_transforms
 
@@ -30,7 +31,7 @@ class FacialExpressionDataset(Dataset):
     def __init__(
         self,
         manifest: Union[str, pd.DataFrame],
-        zip_path: str = r"C:\Users\mitra\Downloads\archive.zip",
+        zip_path: str = DATASET_ZIP,
         image_size: int = 64,
         margin_ratio: float = 0.05,
         transform = None
@@ -93,7 +94,7 @@ class FacialExpressionDataset(Dataset):
 
 def get_dataloader(
     manifest: Union[str, pd.DataFrame],
-    zip_path: str = r"C:\Users\mitra\Downloads\archive.zip",
+    zip_path: str = DATASET_ZIP,
     batch_size: int = 64,
     shuffle: bool = True,
     num_workers: int = 0,

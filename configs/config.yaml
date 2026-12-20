@@ -8,7 +8,8 @@ project:
 # Dataset Configuration
 dataset:
   name: "9 Facial Expressions for YOLO"
-  raw_zip_path: "C:/Users/mitra/Downloads/archive.zip"
+  # Relative paths resolve from the project root. Override with the GAN_DATASET_ZIP environment variable.
+  raw_zip_path: "data/raw/archive.zip"
   root_dir: "data"
   raw_dir: "data/raw"
   processed_dir: "data/processed"

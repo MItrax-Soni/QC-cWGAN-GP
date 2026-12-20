@@ -16,6 +16,7 @@ from typing import Dict, Any, Optional
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 from src.utils.device import get_device
 from src.models.resnet_classifier import ResNetClassifier
 from src.data.augmented_dataset import get_augmented_dataloader
@@ -31,7 +32,7 @@ def train_and_evaluate_classifier(
     epochs: int = 15,
     lr: float = 0.0005,
     device: Optional[torch.device] = None,
-    save_dir: str = r"d:\Projects\GAN\results"
+    save_dir: str = project_path("results")
 ) -> Dict[str, Any]:
     """
     Trains ResNet-18 classifier, tracks validation performance, and evaluates on test data.

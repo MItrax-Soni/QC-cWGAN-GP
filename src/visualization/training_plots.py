@@ -9,6 +9,8 @@ import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 
 
 def plot_training_curves(metrics_csv_path: str, output_fig_path: str, title_suffix: str = ""):
@@ -72,6 +74,6 @@ def plot_training_curves(metrics_csv_path: str, output_fig_path: str, title_suff
 
 if __name__ == "__main__":
     import sys
-    csv_p = sys.argv[1] if len(sys.argv) > 1 else r"d:\Projects\GAN\experiments\test_infra_pilot\metrics.csv"
-    fig_p = sys.argv[2] if len(sys.argv) > 2 else r"d:\Projects\GAN\results\figures\pilot_loss_curves.png"
+    csv_p = sys.argv[1] if len(sys.argv) > 1 else project_path("experiments", "test_infra_pilot", "metrics.csv")
+    fig_p = sys.argv[2] if len(sys.argv) > 2 else project_path("results", "figures", "pilot_loss_curves.png")
     plot_training_curves(csv_p, fig_p)

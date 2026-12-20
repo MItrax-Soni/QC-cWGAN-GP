@@ -7,6 +7,7 @@ import os
 import sys
 import argparse
 import unittest
+from src.utils.paths import project_path
 
 
 def run_tests():
@@ -67,8 +68,8 @@ Available Modes:
     )
     parser.add_argument("--epochs", type=int, default=5, help="Number of training epochs")
     parser.add_argument("--batch_size", type=int, default=32, help="Batch size")
-    parser.add_argument("--checkpoint", type=str, default=r"d:\Projects\GAN\checkpoints\pilot_5ep\latest.pt", help="Path to checkpoint")
-    parser.add_argument("--manifest", type=str, default=r"d:\Projects\GAN\data\splits\pilot_manifest.csv", help="Dataset manifest CSV path")
+    parser.add_argument("--checkpoint", type=str, default=project_path("experiments", "cwgan_gp_1000ep", "checkpoints", "latest.pt"), help="Path to checkpoint")
+    parser.add_argument("--manifest", type=str, default=project_path("data", "splits", "pilot_manifest.csv"), help="Dataset manifest CSV path")
     parser.add_argument("--experiment_id", type=str, default="cwgan_gp_local", help="Experiment ID / directory name")
 
     args = parser.parse_args()
@@ -111,13 +112,13 @@ Available Modes:
         from src.data.dataset import get_dataloader
 
         train_loader = get_augmented_dataloader(
-            real_manifest_path=r"d:\Projects\GAN\data\splits\pilot_manifest.csv",
-            synthetic_manifest_path=r"d:\Projects\GAN\data\synthetic\synthetic_manifest.csv",
+            real_manifest_path=project_path("data", "splits", "pilot_manifest.csv"),
+            synthetic_manifest_path=project_path("data", "synthetic", "synthetic_manifest.csv"),
             batch_size=args.batch_size,
             is_train=True
         )
-        val_loader = get_dataloader(r"d:\Projects\GAN\data\splits\valid_manifest.csv", batch_size=args.batch_size, shuffle=False)
-        test_loader = get_dataloader(r"d:\Projects\GAN\data\splits\test_manifest.csv", batch_size=args.batch_size, shuffle=False)
+        val_loader = get_dataloader(project_path("data", "splits", "valid_manifest.csv"), batch_size=args.batch_size, shuffle=False)
+        test_loader = get_dataloader(project_path("data", "splits", "test_manifest.csv"), batch_size=args.batch_size, shuffle=False)
 
         train_and_evaluate_classifier(
             train_loader=train_loader,

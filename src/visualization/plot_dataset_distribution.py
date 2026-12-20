@@ -8,6 +8,9 @@ import json
 import matplotlib
 matplotlib.use("Agg")  # Non-interactive backend
 import matplotlib.pyplot as plt
+import sys
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 
 
 def plot_class_distribution(audit_path: str, output_path: str):
@@ -64,6 +67,6 @@ def plot_class_distribution(audit_path: str, output_path: str):
 
 
 if __name__ == "__main__":
-    audit_file = r"d:\Projects\GAN\results\reports\dataset_audit.json"
-    fig_file = r"d:\Projects\GAN\results\figures\class_distribution.png"
+    audit_file = project_path("results", "reports", "dataset_audit.json")
+    fig_file = project_path("results", "figures", "class_distribution.png")
     plot_class_distribution(audit_file, fig_file)

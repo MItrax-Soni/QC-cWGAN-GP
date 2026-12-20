@@ -11,6 +11,7 @@ import torch
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from src.utils.paths import project_path
 from src.evaluation.classification_metrics import calculate_classification_metrics
 from src.data.augmented_dataset import CombinedAugmentedDataset
 
@@ -32,20 +33,21 @@ class TestEvaluation(unittest.TestCase):
 
     def test_augmented_dataset_loading(self):
         """Verifies CombinedAugmentedDataset integrates both real and synthetic entries."""
-        real_manifest = r"d:\Projects\GAN\data\splits\pilot_manifest.csv"
-        syn_manifest = r"d:\Projects\GAN\data\synthetic\synthetic_manifest.csv"
+        real_manifest = project_path("data", "splits", "pilot_manifest.csv")
+        syn_manifest = project_path("data", "synthetic", "synthetic_manifest.csv")
 
-        if os.path.exists(real_manifest) and os.path.exists(syn_manifest):
-            ds = CombinedAugmentedDataset(
-                real_manifest_path=real_manifest,
-                synthetic_manifest_path=syn_manifest,
-                image_size=64,
-                is_train=True
-            )
-            self.assertTrue(len(ds) > 450)
-            img, lbl = ds[len(ds) - 1]
-            self.assertEqual(img.shape, (3, 64, 64))
-            self.assertTrue(0 <= lbl.item() <= 8)
+        if not (os.path.exists(real_manifest) and os.path.exists(syn_manifest)):
+            self.skipTest("Synthetic manifest not generated yet (run --mode filter first)")
+        ds = CombinedAugmentedDataset(
+            real_manifest_path=real_manifest,
+            synthetic_manifest_path=syn_manifest,
+            image_size=64,
+            is_train=True
+        )
+        self.assertTrue(len(ds) > 450)
+        img, lbl = ds[len(ds) - 1]
+        self.assertEqual(img.shape, (3, 64, 64))
+        self.assertTrue(0 <= lbl.item() <= 8)
 
 
 if __name__ == "__main__":

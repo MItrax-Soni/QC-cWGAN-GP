@@ -16,6 +16,7 @@ import torchvision.transforms as T
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import DATASET_ZIP
 from src.data.dataset import FacialExpressionDataset
 from src.data.preprocessing import get_classifier_transforms
 
@@ -28,7 +29,7 @@ class CombinedAugmentedDataset(Dataset):
         self,
         real_manifest_path: str,
         synthetic_manifest_path: Optional[str] = None,
-        zip_path: str = r"C:\Users\mitra\Downloads\archive.zip",
+        zip_path: str = DATASET_ZIP,
         image_size: int = 64,
         is_train: bool = True
     ):
@@ -38,10 +39,13 @@ class CombinedAugmentedDataset(Dataset):
             image_size=image_size
         )
         self.synthetic_df = None
-        if synthetic_manifest_path and os.path.exists(synthetic_manifest_path):
+        if synthetic_manifest_path:
+            if not os.path.exists(synthetic_manifest_path):
+                raise FileNotFoundError(f"Synthetic manifest not found: {synthetic_manifest_path}")
             df_syn = pd.read_csv(synthetic_manifest_path)
-            if len(df_syn) > 0:
-                self.synthetic_df = df_syn.reset_index(drop=True)
+            if len(df_syn) == 0:
+                raise ValueError(f"Synthetic manifest is empty: {synthetic_manifest_path}")
+            self.synthetic_df = df_syn.reset_index(drop=True)
 
         self.transform = get_classifier_transforms(image_size=image_size, is_train=is_train)
         self.real_len = len(self.real_dataset)
