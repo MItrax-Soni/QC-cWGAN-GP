@@ -47,6 +47,17 @@ class MemoryMonitor:
             stats["ram_total_gb"] = round(stat.ullTotalPhys / (1024**3), 2)
             stats["ram_available_gb"] = round(stat.ullAvailPhys / (1024**3), 2)
             stats["ram_used_percent"] = stat.dwMemoryLoad
+        elif os.path.exists("/proc/meminfo"):  # Linux (e.g. Kaggle, Colab)
+            info = {}
+            with open("/proc/meminfo") as f:
+                for line in f:
+                    key, val = line.split(":", 1)
+                    info[key] = int(val.split()[0])  # kB
+            total, avail = info.get("MemTotal", 0), info.get("MemAvailable", 0)
+            if total:
+                stats["ram_total_gb"] = round(total / (1024**2), 2)
+                stats["ram_available_gb"] = round(avail / (1024**2), 2)
+                stats["ram_used_percent"] = round(100 * (1 - avail / total), 1)
 
         if torch.cuda.is_available():
             stats["gpu_allocated_mb"] = round(torch.cuda.memory_allocated() / (1024**2), 2)
