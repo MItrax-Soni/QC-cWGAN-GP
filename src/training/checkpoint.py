@@ -31,10 +31,11 @@ def restore_rng_states(states: Dict[str, Any]) -> None:
         random.setstate(states["python"])
     if "numpy" in states:
         np.random.set_state(states["numpy"])
+    # RNG states must be CPU ByteTensors; torch.load(map_location="cuda") moves them to the GPU.
     if "torch_cpu" in states:
-        torch.set_rng_state(states["torch_cpu"])
+        torch.set_rng_state(states["torch_cpu"].cpu())
     if "torch_cuda" in states and torch.cuda.is_available():
-        torch.cuda.set_rng_state_all(states["torch_cuda"])
+        torch.cuda.set_rng_state_all([s.cpu() for s in states["torch_cuda"]])
 
 
 def save_checkpoint(
