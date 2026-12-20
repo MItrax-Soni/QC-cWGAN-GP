@@ -71,6 +71,9 @@ Available Modes:
     parser.add_argument("--checkpoint", type=str, default=project_path("experiments", "cwgan_gp_1000ep", "checkpoints", "latest.pt"), help="Path to checkpoint")
     parser.add_argument("--manifest", type=str, default=project_path("data", "splits", "pilot_manifest.csv"), help="Dataset manifest CSV path")
     parser.add_argument("--experiment_id", type=str, default="cwgan_gp_local", help="Experiment ID / directory name")
+    parser.add_argument("--cache", type=str, default=None, help="Pre-cropped face cache (.npz) from src/data/face_cache.py")
+    parser.add_argument("--num_workers", type=int, default=None, help="DataLoader workers (default: config value)")
+    parser.add_argument("--time_budget_hours", type=float, default=None, help="Stop cleanly with a checkpoint before this many hours")
 
     args = parser.parse_args()
 
@@ -87,7 +90,10 @@ Available Modes:
             manifest_path=args.manifest,
             experiment_id=args.experiment_id,
             epochs=args.epochs,
-            batch_size=args.batch_size
+            batch_size=args.batch_size,
+            cache_path=args.cache,
+            num_workers=args.num_workers,
+            time_budget_hours=args.time_budget_hours
         )
 
     elif args.mode == "train_vae":

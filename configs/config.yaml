@@ -91,7 +91,7 @@ classifier:
 
 # Hardware & System Defaults
 hardware:
-  preferred_device: "cpu"
-  allow_cuda: false  # Kepler GT 710 unsupported in PyTorch 2.x
+  preferred_device: "auto"
+  allow_cuda: true  # CUDA is used only if this PyTorch build supports the GPU (GT 710 / sm_35 falls back to CPU)
   mixed_precision: false
   ram_threshold_gb: 0.5

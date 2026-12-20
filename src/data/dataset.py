@@ -25,8 +25,9 @@ from src.data.preprocessing import crop_face_region, get_gan_transforms
 class FacialExpressionDataset(Dataset):
     """
     Lazy-loading PyTorch Dataset for facial expressions.
-    Reads image files directly from zip archive or filesystem, crops face region
-    from YOLO coordinates, and produces normalized tensors in [-1, 1].
+    Reads image files directly from the zip archive or from an extracted dataset
+    folder (zip_path may be either), crops the face region from YOLO coordinates,
+    and produces normalized tensors in [-1, 1].
     """
     def __init__(
         self,
@@ -46,6 +47,7 @@ class FacialExpressionDataset(Dataset):
             raise TypeError("Manifest must be a file path string or pandas DataFrame.")
 
         self.zip_path = zip_path
+        self.is_dir_source = os.path.isdir(zip_path)
         self.image_size = image_size
         self.margin_ratio = margin_ratio
         self.transform = transform if transform is not None else get_gan_transforms(image_size)
@@ -62,21 +64,22 @@ class FacialExpressionDataset(Dataset):
     def __len__(self) -> int:
         return len(self.df)
 
-    def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor]:
+    def load_face(self, idx: int) -> Image.Image:
+        """Loads the image for row `idx` and returns the cropped face (before resizing)."""
         row = self.df.iloc[idx]
         img_path = row["image_path"]
-        class_id = int(row["class_id"])
-        xc, yc, w, h = float(row["xc"]), float(row["yc"]), float(row["w"]), float(row["h"])
-
-        # Load image bytes from zip
-        z = self._get_zip()
-        img_bytes = z.read(img_path)
-        img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+        if self.is_dir_source:
+            img = Image.open(os.path.join(self.zip_path, img_path)).convert("RGB")
+        else:
+            img = Image.open(io.BytesIO(self._get_zip().read(img_path))).convert("RGB")
         img_w, img_h = img.size
-
-        # Convert YOLO box to pixel box and crop
+        xc, yc, w, h = float(row["xc"]), float(row["yc"]), float(row["w"]), float(row["h"])
         box = yolo_to_pixel_box(xc, yc, w, h, img_w, img_h, clamp=True)
-        face_img = crop_face_region(img, box, margin_ratio=self.margin_ratio)
+        return crop_face_region(img, box, margin_ratio=self.margin_ratio)
+
+    def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor]:
+        class_id = int(self.df.iloc[idx]["class_id"])
+        face_img = self.load_face(idx)
 
         # Apply transformation: Resize -> ToTensor -> Normalize([-1, 1])
         img_tensor = self.transform(face_img)

@@ -11,7 +11,7 @@ from PIL import Image
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from src.utils.paths import project_path
+from src.utils.paths import project_path, DATASET_ZIP
 from src.data.yolo_parser import (
     CLASS_NAMES,
     class_name_to_id,
@@ -89,6 +89,8 @@ class TestDatasetPipeline(unittest.TestCase):
         """Tests end-to-end dataset loading and DataLoader batch generation."""
         manifest_path = project_path("data", "splits", "pilot_manifest.csv")
         self.assertTrue(os.path.exists(manifest_path), f"Pilot manifest missing: {manifest_path}")
+        if not os.path.exists(DATASET_ZIP):
+            self.skipTest(f"Dataset not available locally: {DATASET_ZIP} (set GAN_DATASET_ZIP)")
 
         dataset = FacialExpressionDataset(manifest=manifest_path, image_size=64)
         self.assertEqual(len(dataset), 450)
