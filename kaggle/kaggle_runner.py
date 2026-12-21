@@ -152,8 +152,14 @@ if "bench" in STAGES:
     from src.evaluation.run_three_model_benchmark import run_full_comparative_suite
     df = run_full_comparative_suite(train_cache=cache_path("train"), val_cache=cache_path("valid"),
                                     test_cache=cache_path("test"), num_workers=NUM_WORKERS,
-                                    regimes_to_run=BENCH_REGIMES, time_budget_hours=remaining_hours() - 0.25)
+                                    regimes_to_run=BENCH_REGIMES, time_budget_hours=remaining_hours() - 0.25,
+                                    include_ablation=True)
     summary["bench"] = df.to_dict(orient="records")
+    from src.evaluation.ablation import generate_ablation_summary
+    try:
+        summary["ablation"] = generate_ablation_summary().to_dict(orient="records")
+    except (FileNotFoundError, ValueError) as e:  # e.g. time budget cut the ablation runs
+        print(f"[ablation] not generated: {e}")
 
 summary["wall_clock_hours"] = round((time.time() - T0) / 3600, 3)
 with open(os.path.join(WORK, "run_summary.json"), "w") as f:

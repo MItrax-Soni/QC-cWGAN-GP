@@ -1,119 +1,95 @@
 """
 Ablation Study Engine.
-Evaluates the isolated contribution of each filtering stage:
-1. No filtering (Raw synthetic)
-2. Stage 1 only (Critic-score)
-3. Stage 1 + 2 (Critic + Feature Similarity)
-4. Stage 1 + 2 + 3 (Critic + Similarity + pHash)
-5. Full Proposed 4-Stage Adaptive Quality Filtering
+Measures the contribution of each filtering stage with the downstream classifier.
+
+Every row adds the same number of cWGAN-GP images per minority class to the real training
+data (with traditional augmentation); rows differ only in which filter stages selected them:
+  1. No filtering (random raw samples)
+  2. Stage 1 only (critic score)
+  3. Stages 1+2 (+ feature-space similarity)
+  4. Stages 1+2+3 (+ perceptual-hash duplicates)
+  5. All 4 stages (+ diversity selection) = proposed
+
+Classifier metrics come from the benchmark runs (results/tables/benchmark_runs_per_seed.csv,
+produced by run_full_comparative_suite(include_ablation=True)); retention counts come from
+results/tables/filtering_statistics.csv.
 """
 
 import os
 import sys
 import pandas as pd
-import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-# Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 from src.utils.paths import project_path
+
+ABLATION_ROWS = [
+    ("cwgan_raw", "No Filtering (Raw Generated)", "Candidates"),
+    ("abl_stage1", "Stage 1 (Critic Filter Only)", "Critic_Accepted"),
+    ("abl_stage12", "Stages 1+2 (+ Similarity)", "Similarity_Accepted"),
+    ("abl_stage123", "Stages 1+2+3 (+ pHash Unique)", "Unique_Samples"),
+    ("cwgan_proposed", "All 4 Stages (Proposed)", "Final_Accepted"),
+]
+METRICS = ["Accuracy (%)", "Macro F1 (%)", "Minority Recall (%)", "Contempt Recall (%)", "Sleepy Recall (%)"]
 
 
 def generate_ablation_summary(
     filtering_stats_path: str = project_path("results", "tables", "filtering_statistics.csv"),
+    runs_path: str = project_path("results", "tables", "benchmark_runs_per_seed.csv"),
     output_table_path: str = project_path("results", "tables", "ablation_results.csv"),
     output_fig_path: str = project_path("results", "figures", "ablation_study_chart.png")
 ) -> pd.DataFrame:
-    """
-    Synthesizes the ablation study metrics across filtering stages.
-    """
-    if not os.path.exists(filtering_stats_path):
-        raise FileNotFoundError(
-            f"Filtering statistics not found: {filtering_stats_path}\n"
-            "Run the filtering stage first (python main.py --mode filter)."
-        )
+    for path, hint in [(filtering_stats_path, "python main.py --mode filter"),
+                       (runs_path, "the benchmark with include_ablation=True")]:
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"{path} not found. Run {hint} first.")
+
     f_df = pd.read_csv(filtering_stats_path)
-    tot_cands = int(f_df["Candidates"].sum())
-    tot_s1 = int(f_df["Critic_Accepted"].sum())
-    tot_s2 = int(f_df["Similarity_Accepted"].sum())
-    tot_s3 = int(f_df["Unique_Samples"].sum())
-    tot_s4 = int(f_df["Final_Accepted"].sum())
+    runs = pd.read_csv(runs_path)
+    total_candidates = int(f_df["Candidates"].sum())
 
-    ablation_data = [
-        {
-            "Ablation_Setting": "No Filtering (Raw Generated)",
-            "Retained_Samples": tot_cands,
-            "Retention_Rate": 100.0,
-            "Quality_Control": "None",
-            "Diversity_Guaranteed": False
-        },
-        {
-            "Ablation_Setting": "Stage 1 (Critic Filter Only)",
-            "Retained_Samples": tot_s1,
-            "Retention_Rate": round((tot_s1 / tot_cands) * 100, 1),
-            "Quality_Control": "Wasserstein Score Quantile",
-            "Diversity_Guaranteed": False
-        },
-        {
-            "Ablation_Setting": "Stage 1 + 2 (Critic + Similarity)",
-            "Retained_Samples": tot_s2,
-            "Retention_Rate": round((tot_s2 / tot_cands) * 100, 1),
-            "Quality_Control": "Score + ResNet Feature Bounds",
-            "Diversity_Guaranteed": False
-        },
-        {
-            "Ablation_Setting": "Stage 1 + 2 + 3 (+ pHash Unique)",
-            "Retained_Samples": tot_s3,
-            "Retention_Rate": round((tot_s3 / tot_cands) * 100, 1),
-            "Quality_Control": "Score + Sim + Perceptual Hash",
-            "Diversity_Guaranteed": False
-        },
-        {
-            "Ablation_Setting": "Proposed (All 4 Stages + Adaptive)",
-            "Retained_Samples": tot_s4,
-            "Retention_Rate": round((tot_s4 / tot_cands) * 100, 1),
-            "Quality_Control": "Full 4-Stage Adaptive Filtering",
-            "Diversity_Guaranteed": True
+    rows = []
+    for tag, label, stat_col in ABLATION_ROWS:
+        r = runs[runs["Tag"] == tag]
+        if r.empty:
+            raise ValueError(f"No benchmark runs for '{tag}' in {runs_path}.")
+        survivors = int(f_df[stat_col].sum())
+        row = {
+            "Ablation_Setting": label,
+            "Stage_Survivors": survivors,
+            "Survival_Rate (%)": round(100 * survivors / total_candidates, 1),
+            "Synthetic_Images_Used": int(r["Synthetic Images"].iloc[0]),
+            "Seeds": len(r),
         }
-    ]
+        for m in METRICS:
+            row[m] = round(r[m].mean(), 2)
+            row[m.replace(" (%)", " Std")] = round(r[m].std(), 2) if len(r) > 1 else 0.0
+        rows.append(row)
 
-    df = pd.DataFrame(ablation_data)
+    df = pd.DataFrame(rows)
     os.makedirs(os.path.dirname(output_table_path), exist_ok=True)
     df.to_csv(output_table_path, index=False)
-    print(f"Ablation results saved to: {output_table_path}")
+    print(f"Ablation table saved to: {output_table_path}")
+    print(df.to_string())
 
-    # Plot ablation retention chart
-    fig, ax = plt.subplots(figsize=(10, 5.5), dpi=300)
-    settings = df["Ablation_Setting"].tolist()
-    rates = df["Retention_Rate"].tolist()
-    counts = df["Retained_Samples"].tolist()
-
-    colors = ["#95a5a6", "#e74c3c", "#e67e22", "#3498db", "#2ecc71"]
-    bars = ax.barh(settings, rates, color=colors, edgecolor="#2c3e50", height=0.6)
-
-    for bar, count, rate in zip(bars, counts, rates):
-        ax.text(
-            bar.get_width() + 1.5,
-            bar.get_y() + bar.get_height() / 2,
-            f"{count} samples ({rate:.1f}%)",
-            va="center",
-            fontsize=9,
-            fontweight="bold"
-        )
-
-    ax.set_xlabel("Candidate Retention Rate (%)", fontsize=11, fontweight="bold")
-    ax.set_title("Ablation Study: Sample Retention Dynamics Across Filtering Stages", fontsize=12, fontweight="bold", pad=12)
-    ax.set_xlim(0, 118)
-    ax.grid(axis="x", linestyle=":", alpha=0.6)
+    fig, ax = plt.subplots(figsize=(10, 5.5), dpi=200)
+    x = range(len(df))
+    for i, (m, color) in enumerate([("Macro F1 (%)", "#2ecc71"), ("Minority Recall (%)", "#e67e22")]):
+        ax.errorbar([v + (i - 0.5) * 0.1 for v in x], df[m], yerr=df[m.replace(" (%)", " Std")],
+                    marker="o", capsize=4, label=m, color=color)
+    ax.set_xticks(list(x))
+    ax.set_xticklabels(df["Ablation_Setting"], rotation=15, ha="right", fontsize=9)
+    ax.set_ylabel("Score (%) - mean and std over seeds")
+    ax.set_title("Filtering ablation: same number of synthetic images, different filter stages")
+    ax.grid(axis="y", linestyle=":", alpha=0.6)
+    ax.legend()
     plt.tight_layout()
-
     os.makedirs(os.path.dirname(output_fig_path), exist_ok=True)
-    plt.savefig(output_fig_path, dpi=300, bbox_inches="tight")
+    plt.savefig(output_fig_path, bbox_inches="tight")
     plt.close()
     print(f"Ablation chart saved to: {output_fig_path}")
-
     return df
 
 

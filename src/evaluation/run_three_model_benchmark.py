@@ -45,7 +45,9 @@ def run_full_comparative_suite(
     regimes_to_run: list = None,
     table_name: str = "three_architecture_comparison.csv",
     figure_name: str = "architecture_accuracy_comparison.png",
-    time_budget_hours: float = None
+    time_budget_hours: float = None,
+    include_ablation: bool = False,
+    ablation_dir: str = project_path("data", "synthetic_ablation")
 ) -> pd.DataFrame:
     """
     Executes all 6 classifier benchmarks and generates the complete Table 5.1 report.
@@ -78,6 +80,13 @@ def run_full_comparative_suite(
         ("cWGAN-GP (No Filtering)", cwgan_raw_manifest, True, "cwgan_raw"),
         ("cWGAN-GP + Quality Filter (Proposed)", cwgan_filtered_manifest, True, "cwgan_proposed")
     ]
+    if include_ablation:
+        # Same-size synthetic sets that differ only in which filter stages were applied.
+        regimes += [
+            ("Ablation: Stage 1 only", os.path.join(ablation_dir, "stage1", "synthetic_manifest.csv"), True, "abl_stage1"),
+            ("Ablation: Stages 1+2", os.path.join(ablation_dir, "stage12", "synthetic_manifest.csv"), True, "abl_stage12"),
+            ("Ablation: Stages 1+2+3", os.path.join(ablation_dir, "stage123", "synthetic_manifest.csv"), True, "abl_stage123"),
+        ]
     if regimes_to_run:
         regimes = [r for r in regimes if r[3] in regimes_to_run]
 

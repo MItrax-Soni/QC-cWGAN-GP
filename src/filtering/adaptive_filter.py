@@ -119,6 +119,7 @@ class AdaptiveQualityFilter:
         # 2. Stage 1: Critic-Score Filtering
         s1_acc, s1_rej, scores, thresh = self.stage1.filter_candidates(candidates, class_id)
         cand_s1 = candidates[s1_acc] if len(s1_acc) > 0 else torch.empty(0, 3, 64, 64)
+        self.last_stage_sets = {"stage1": cand_s1}
         print(f" -> Stage 1 (Critic Filter, thresh={thresh:+.3f}): {len(cand_s1)} / {num_candidates} passed.")
 
         if len(cand_s1) == 0:
@@ -131,6 +132,7 @@ class AdaptiveQualityFilter:
         # 3. Stage 2: Feature-Space Similarity Filtering
         s2_acc, s2_rej, sims = self.stage2.filter_candidates(cand_s1, class_id)
         cand_s2 = cand_s1[s2_acc] if len(s2_acc) > 0 else torch.empty(0, 3, 64, 64)
+        self.last_stage_sets["stage12"] = cand_s2
         lo, hi = self.stage2.bounds_for(class_id)
         print(f" -> Stage 2 (Similarity Filter [{lo:.3f}, {hi:.3f}]): {len(cand_s2)} / {len(cand_s1)} passed.")
 
@@ -144,6 +146,7 @@ class AdaptiveQualityFilter:
         # 4. Stage 3: Perceptual Hash Duplicate Filtering
         s3_acc, s3_rej = self.stage3.filter_candidates(cand_s2)
         cand_s3 = cand_s2[s3_acc] if len(s3_acc) > 0 else torch.empty(0, 3, 64, 64)
+        self.last_stage_sets["stage123"] = cand_s3
         print(f" -> Stage 3 (pHash Unique Filter): {len(cand_s3)} / {len(cand_s2)} passed.")
 
         if len(cand_s3) == 0:
@@ -177,18 +180,36 @@ class AdaptiveQualityFilter:
         candidates_per_class: int = 100,
         target_per_class: int = 40,
         output_dir: str = project_path("data", "synthetic"),
-        stats_path: str = project_path("results", "tables", "filtering_statistics.csv")
+        stats_path: str = project_path("results", "tables", "filtering_statistics.csv"),
+        ablation_dir: str = None,
+        seed: int = 0
     ) -> pd.DataFrame:
         """
         Executes adaptive filtering across all specified minority classes and saves accepted images.
+
+        If ablation_dir is given, also saves, per stage prefix (stage1, stage12, stage123), a random
+        subset of that stage's survivors of the same size as the final set (or all survivors if
+        fewer), so the classifier ablation compares sets of equal size that differ only in filtering.
         """
         os.makedirs(output_dir, exist_ok=True)
         stats = []
         manifest_rows = []
+        ablation_rows: Dict[str, list] = {}
+        rng = torch.Generator().manual_seed(seed)
 
         for cid in minority_classes:
+            self.last_stage_sets = {}
             res = self.filter_class(cid, candidates_per_class, target_per_class)
             cname = res["class_name"]
+
+            if ablation_dir:
+                n_final = max(res["final_accepted"], 1)
+                for tag, imgs in self.last_stage_sets.items():
+                    k = min(n_final, len(imgs))
+                    pick = torch.randperm(len(imgs), generator=rng)[:k]
+                    rows = ablation_rows.setdefault(tag, [])
+                    tag_dir = os.path.join(ablation_dir, tag)
+                    rows.extend(_save_images(imgs[pick], tag_dir, cname, cid, prefix=f"{tag}_{cname}"))
 
             stats.append({
                 "Class": cname,
@@ -201,18 +222,7 @@ class AdaptiveQualityFilter:
             })
 
             # Save accepted synthetic images
-            cls_out = os.path.join(output_dir, cname)
-            os.makedirs(cls_out, exist_ok=True)
-            for idx in range(len(res["accepted_images"])):
-                img_path = os.path.join(cls_out, f"syn_{cname}_{idx:04d}.png")
-                denorm = denormalize_tensor(res["accepted_images"][idx])
-                vutils.save_image(denorm, img_path)
-                manifest_rows.append({
-                    "image_path": os.path.relpath(img_path, output_dir),
-                    "class_id": cid,
-                    "class_name": cname,
-                    "is_synthetic": True
-                })
+            manifest_rows.extend(_save_images(res["accepted_images"], output_dir, cname, cid, prefix=f"syn_{cname}"))
 
         stats_df = pd.DataFrame(stats)
         table_path = stats_path
@@ -226,7 +236,29 @@ class AdaptiveQualityFilter:
         syn_manifest_df.to_csv(syn_manifest_path, index=False)
         print(f"Synthetic manifest saved: {len(syn_manifest_df)} samples -> {syn_manifest_path}")
 
+        for tag, rows in ablation_rows.items():
+            path = os.path.join(ablation_dir, tag, "synthetic_manifest.csv")
+            pd.DataFrame(rows).to_csv(path, index=False)
+            print(f"Ablation set '{tag}': {len(rows)} samples -> {path}")
+
         return stats_df
+
+
+def _save_images(images: torch.Tensor, root: str, cname: str, cid: int, prefix: str) -> list:
+    """Saves GAN-domain images under root/cname/ and returns manifest rows with paths relative to root."""
+    cls_out = os.path.join(root, cname)
+    os.makedirs(cls_out, exist_ok=True)
+    rows = []
+    for idx in range(len(images)):
+        img_path = os.path.join(cls_out, f"{prefix}_{idx:04d}.png")
+        vutils.save_image(denormalize_tensor(images[idx]), img_path)
+        rows.append({
+            "image_path": os.path.relpath(img_path, root),
+            "class_id": cid,
+            "class_name": cname,
+            "is_synthetic": True
+        })
+    return rows
 
 
 def run_adaptive_filtering_pipeline(
@@ -240,7 +272,8 @@ def run_adaptive_filtering_pipeline(
     device: torch.device = None,
     val_cache: str = None,
     train_cache: str = None,
-    stats_path: str = project_path("results", "tables", "filtering_statistics.csv")
+    stats_path: str = project_path("results", "tables", "filtering_statistics.csv"),
+    ablation_dir: str = project_path("data", "synthetic_ablation")
 ):
     """
     Convenience top-level function executing the full adaptive filtering pipeline.
@@ -301,5 +334,6 @@ def run_adaptive_filtering_pipeline(
         candidates_per_class=candidates_per_class,
         target_per_class=target_per_class,
         output_dir=output_dir,
-        stats_path=stats_path
+        stats_path=stats_path,
+        ablation_dir=ablation_dir
     )
