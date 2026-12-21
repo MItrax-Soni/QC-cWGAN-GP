@@ -53,22 +53,35 @@ algorithm (it said k-medoids); cWGAN-GP is trained for ~250 epochs on the full s
 `python -m unittest discover -s tests`: 21 tests, all passing; 2 skipped locally
 (full dataset and synthetic data not present on this machine).
 
-### 0.4 Experiment status
+### 0.4 Experiment status (all full-data runs complete, 2026-12-22)
 | Step | Status |
 |---|---|
-| Face caches (train/valid/test) | Done on Kaggle (run0), 20 min |
-| cWGAN-GP timing run, 2 epochs, full data | Done: 147 s/epoch on Tesla T4 |
-| cWGAN-GP, full data, target 250 epochs | Running on Kaggle (`qc-cwgan-gp-run1`) |
-| VAE and cGAN baselines, full data | Not started |
-| Filtering + baseline synthetic sets | Not started |
-| 6-regime benchmark, 3 seeds | Not started |
-| README / report tables | To be regenerated from the new CSVs |
+| Face caches (train/valid/test) | Done (run0), 20 min |
+| cWGAN-GP, full data, 250 epochs | Done (run1, 10.2 h on Tesla T4). Wasserstein estimate 31.6 -> ~14 by epoch 50, 15.0 at epoch 250; GP 1.09 -> 0.37; no mode collapse in samples |
+| Conditional VAE and vanilla cGAN, 50 epochs each | Done (run2, 2.1 h) |
+| Filtering (6,000 candidates per class) and synthetic sets | Done (run3): contempt 2,000 kept, sleepy 1,560 kept (below the 2,000 target) |
+| 9-regime benchmark (6 regimes + 3 ablation sets) x 3 seeds | Done (run3, 6.8 h total) |
+| README tables and figures | Regenerated from `results/tables/*.csv` |
 
-### 0.5 Next steps
-1. Inspect run1 metrics and samples; continue cWGAN-GP if not converged and budget allows.
-2. Train VAE and cGAN baselines (`STAGES = ["vae", "cgan"]`).
-3. Run `synth`, then `bench` (internet enabled for ResNet-18 weights).
-4. Replace result tables in README/report with the new outputs, including the seed std.
+Results are in README Section 5 (tables rendered by `python -m src.evaluation.report_tables`).
+Summary, mean over seeds 42/43/44 on the 1,700-image test split:
+- Proposed (cWGAN-GP + 4-stage filter): accuracy 77.49 ± 0.99, macro F1 74.07 ± 1.62,
+  minority recall 72.57 ± 0.38, contempt recall 65.2 ± 3.4.
+- Traditional augmentation: 77.33 ± 0.12, 73.50 ± 0.73, 69.83 ± 3.26, 58.3 ± 6.6.
+- Unfiltered cWGAN-GP: 76.69 ± 0.66, 72.57 ± 0.29, 68.05 ± 1.96, 57.4 ± 10.6.
+- The filter clearly improves on unfiltered cWGAN-GP samples; the gain over traditional
+  augmentation is within seed variance for accuracy and macro F1, larger (but not tested for
+  significance) for minority and contempt recall.
+
+**Additional deviations from these runs:** VAE and cGAN trained for 50 epochs (vs 250 for
+cWGAN-GP); `sleepy` reached 1,560 filtered images, so the proposed and ablation regimes add
+3,560 synthetic images instead of 4,000; for `sleepy`, stage 4 removed nothing, so the
+"Stages 1+2+3" and "All 4 stages" ablation sets differ only in their `contempt` images.
+
+### 0.5 Possible follow-ups
+1. More seeds (e.g. 5-10) and a paired significance test for the proposed vs traditional regimes.
+2. Longer VAE/cGAN training to match the cWGAN-GP budget.
+3. More candidates for `sleepy` (or a looser stage 2 quantile) to reach the 2,000 target.
 
 ---
 
