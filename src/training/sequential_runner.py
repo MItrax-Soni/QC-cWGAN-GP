@@ -12,6 +12,7 @@ import torch
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 from src.training.train_cgan import train_cgan
 from src.evaluation.generate_comparative_data import (
     generate_vae_synthetic_data,
@@ -23,7 +24,7 @@ from src.evaluation.run_three_model_benchmark import run_full_comparative_suite
 
 
 def wait_for_vae_completion(
-    metrics_path: str = r"d:\Projects\GAN\experiments\vae_1000ep\metrics.csv",
+    metrics_path: str = project_path("experiments", "vae_full", "metrics.csv"),
     target_epochs: int = 1000,
     poll_interval_sec: int = 30
 ):
@@ -45,7 +46,7 @@ def wait_for_vae_completion(
 
 
 def execute_remaining_comparative_pipeline(target_epochs: int = 1000):
-    manifest = r"d:\Projects\GAN\data\splits\pilot_manifest.csv"
+    manifest = project_path("data", "splits", "train_manifest.csv")
 
     # 1. Wait for VAE to complete
     wait_for_vae_completion(target_epochs=target_epochs)

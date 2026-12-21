@@ -92,6 +92,43 @@ class TestQualityFiltering(unittest.TestCase):
         # Ensure selected indices are unique
         self.assertEqual(len(set(acc.tolist())), 5)
 
+    def test_stage3_rejects_copies_of_real_faces(self):
+        """Stage 3 must reject a candidate that is a copy of a registered real training face."""
+        dfilter = DuplicateFilter(max_hamming_distance=2)
+        torch.manual_seed(0)
+        real = torch.randn(3, 3, 64, 64).clamp(-1.0, 1.0)
+        dfilter.register_reference_tensors(real)
+        new = torch.randn(1, 3, 64, 64).clamp(-1.0, 1.0)
+        cands = torch.cat([real[1:2], new], dim=0)
+        acc, rej = dfilter.filter_candidates(cands)
+        self.assertEqual(rej.tolist(), [0])
+        self.assertEqual(acc.tolist(), [1])
+
+    def test_stage2_calibrated_bounds(self):
+        """Stage 2 bounds calibrated on validation data are ordered and used for filtering."""
+        sfilter = SimilarityFilter(self.feature_extractor, device=self.device)
+        sfilter.build_reference_pool(self.train_loader)
+        bounds = sfilter.calibrate_bounds(self.val_loader, lower_quantile=0.05, upper_quantile=0.95)
+        self.assertEqual(set(bounds), set(range(self.num_classes)))
+        for lo, hi in bounds.values():
+            self.assertLessEqual(lo, hi)
+        self.assertEqual(sfilter.bounds_for(0), bounds[0])
+
+    def test_stage4_greedy_max_min_property(self):
+        """Each greedily added sample is the farthest (max-min) from the previously selected pool."""
+        div_filter = DiversityFilter(self.feature_extractor, device=self.device)
+        torch.manual_seed(1)
+        cands = torch.randn(12, 3, 64, 64)
+        acc, _ = div_filter.select_diverse_subset(cands, target_count=4)
+        feats = div_filter.extract_features(cands)
+        d = torch.cdist(feats, feats)
+        sel = acc.tolist()
+        for k in range(1, len(sel)):
+            pool = sel[:k]
+            rest = [i for i in range(12) if i not in pool]
+            best = max(rest, key=lambda i: d[i, pool].min().item())
+            self.assertAlmostEqual(d[sel[k], pool].min().item(), d[best, pool].min().item(), places=5)
+
 
 if __name__ == "__main__":
     unittest.main()

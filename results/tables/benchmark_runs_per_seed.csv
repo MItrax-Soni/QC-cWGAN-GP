@@ -1,0 +1,28 @@
+Model,Tag,Seed,Synthetic Images,Best Epoch,Accuracy (%),Macro F1 (%),Minority Recall (%),Contempt Recall (%),Sleepy Recall (%)
+No Augmentation (Baseline),baseline,42,0,15,74.71,70.42,62.33,50.0,75.76
+No Augmentation (Baseline),baseline,43,0,8,76.24,72.55,64.82,51.47,87.88
+No Augmentation (Baseline),baseline,44,0,14,76.41,72.63,72.15,63.24,84.85
+Traditional Augmentation,traditional,42,0,24,77.29,73.88,66.87,51.47,84.85
+Traditional Augmentation,traditional,43,0,10,77.47,73.97,73.33,64.71,81.82
+Traditional Augmentation,traditional,44,0,13,77.24,72.66,69.3,58.82,90.91
+VAE-based Augmentation,vae,42,4000,23,77.47,73.41,70.46,63.24,81.82
+VAE-based Augmentation,vae,43,4000,9,76.65,73.03,71.08,52.94,90.91
+VAE-based Augmentation,vae,44,4000,14,77.18,73.99,69.95,61.76,87.88
+Vanilla cGAN Augmentation,cgan,42,4000,16,75.94,71.77,63.22,58.82,78.79
+Vanilla cGAN Augmentation,cgan,43,4000,24,76.71,72.2,66.84,54.41,81.82
+Vanilla cGAN Augmentation,cgan,44,4000,10,76.88,73.74,74.46,66.18,93.94
+cWGAN-GP (No Filtering),cwgan_raw,42,4000,11,75.94,72.73,70.15,60.29,84.85
+cWGAN-GP (No Filtering),cwgan_raw,43,4000,13,76.94,72.74,67.71,66.18,78.79
+cWGAN-GP (No Filtering),cwgan_raw,44,4000,16,77.18,72.24,66.28,45.59,81.82
+cWGAN-GP + Quality Filter (Proposed),cwgan_proposed,42,3560,18,77.94,74.99,72.83,63.24,84.85
+cWGAN-GP + Quality Filter (Proposed),cwgan_proposed,43,3560,17,76.35,72.2,72.14,63.24,87.88
+cWGAN-GP + Quality Filter (Proposed),cwgan_proposed,44,3560,17,78.18,75.01,72.75,69.12,84.85
+Ablation: Stage 1 only,abl_stage1,42,3560,12,78.47,75.11,68.35,55.88,81.82
+Ablation: Stage 1 only,abl_stage1,43,3560,19,76.53,72.74,66.17,51.47,90.91
+Ablation: Stage 1 only,abl_stage1,44,3560,23,76.71,72.95,72.93,54.41,90.91
+Ablation: Stages 1+2,abl_stage12,42,3560,9,76.76,73.14,75.14,69.12,81.82
+Ablation: Stages 1+2,abl_stage12,43,3560,20,76.71,73.18,68.62,58.82,90.91
+Ablation: Stages 1+2,abl_stage12,44,3560,10,77.35,73.44,70.19,54.41,96.97
+Ablation: Stages 1+2+3,abl_stage123,42,3560,24,78.53,74.3,69.82,60.29,81.82
+Ablation: Stages 1+2+3,abl_stage123,43,3560,13,77.35,73.99,74.55,60.29,90.91
+Ablation: Stages 1+2+3,abl_stage123,44,3560,21,77.59,73.47,69.11,63.24,78.79

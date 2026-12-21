@@ -15,6 +15,7 @@ import torch.optim as optim
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path, DATASET_ZIP, CONFIG_PATH
 from src.utils.device import get_device, get_device_info
 from src.utils.logger import ExperimentLogger
 from src.models.generator import ConditionalGenerator
@@ -41,9 +42,9 @@ class GracefulKiller:
 
 
 def train_cwgan_gp(
-    manifest_path: str = r"d:\Projects\GAN\data\splits\pilot_manifest.csv",
-    zip_path: str = r"C:\Users\mitra\Downloads\archive.zip",
-    config_path: str = r"d:\Projects\GAN\configs\config.yaml",
+    manifest_path: str = project_path("data", "splits", "train_manifest.csv"),
+    zip_path: str = DATASET_ZIP,
+    config_path: str = CONFIG_PATH,
     experiment_id: str = "pilot_run",
     epochs: Optional[int] = None,
     batch_size: Optional[int] = None,
@@ -51,7 +52,10 @@ def train_cwgan_gp(
     sample_interval: int = 5,
     checkpoint_interval: int = 1,
     historical_interval: int = 10,
-    device: Optional[torch.device] = None
+    device: Optional[torch.device] = None,
+    cache_path: Optional[str] = None,
+    num_workers: Optional[int] = None,
+    time_budget_hours: Optional[float] = None
 ) -> Dict[str, Any]:
     """
     Executes conditional WGAN-GP training.
@@ -85,7 +89,7 @@ def train_cwgan_gp(
     print(f"=======================================================\n")
 
     # 2. Setup Directories and Logging
-    exp_dir = os.path.join(r"d:\Projects\GAN\experiments", experiment_id)
+    exp_dir = os.path.join(project_path("experiments"), experiment_id)
     ckpt_dir = os.path.join(exp_dir, "checkpoints")
     samples_dir = os.path.join(exp_dir, "samples")
     os.makedirs(ckpt_dir, exist_ok=True)
@@ -137,20 +141,31 @@ def train_cwgan_gp(
                 print(f"Experiment already completed up to epoch {start_epoch - 1}. No further epochs required.")
                 return {"completed": True, "last_epoch": start_epoch - 1, "history": history}
 
-    # 6. Data Loader
-    dataloader = get_dataloader(
-        manifest=manifest_path,
-        zip_path=zip_path,
-        batch_size=batch_size,
-        shuffle=True,
-        num_workers=cfg["training"]["num_workers"],
-        image_size=img_size,
-        drop_last=True
-    )
+    # 6. Data Loader (pre-cropped face cache if given; identical tensors, no per-epoch JPEG decoding)
+    workers = cfg["training"]["num_workers"] if num_workers is None else num_workers
+    if cache_path:
+        from src.data.face_cache import get_cached_dataloader
+        dataloader = get_cached_dataloader(
+            cache_path, batch_size=batch_size, shuffle=True, num_workers=workers,
+            pin_memory=(device.type == "cuda"), drop_last=True
+        )
+        print(f"Using face cache: {cache_path}")
+    else:
+        dataloader = get_dataloader(
+            manifest=manifest_path,
+            zip_path=zip_path,
+            batch_size=batch_size,
+            shuffle=True,
+            num_workers=workers,
+            image_size=img_size,
+            drop_last=True
+        )
     total_batches = len(dataloader)
     print(f"DataLoader initialized: {len(dataloader.dataset)} samples -> {total_batches} batches/epoch.")
 
     # 7. Training Loop
+    run_start = time.time()
+    stopped_for_time = False
     for epoch in range(start_epoch, epochs + 1):
         if killer.kill_now:
             break
@@ -242,17 +257,19 @@ def train_cwgan_gp(
             g_updates += 1
 
             step_time = time.time() - step_start
-            logger.print_progress(
-                epoch=epoch,
-                total_epochs=epochs,
-                batch_idx=batch_idx,
-                total_batches=total_batches,
-                critic_loss=metrics_d["critic_loss"],
-                gen_loss=metrics_g["generator_loss"],
-                w_est=metrics_d["wasserstein_estimate"],
-                gp=metrics_d["gradient_penalty"],
-                step_time_sec=step_time
-            )
+            # Throttle per-step output when not on a terminal (e.g. Kaggle logs keep every line).
+            if sys.stdout.isatty() or g_updates % 50 == 0 or batch_idx >= total_batches:
+                logger.print_progress(
+                    epoch=epoch,
+                    total_epochs=epochs,
+                    batch_idx=batch_idx,
+                    total_batches=total_batches,
+                    critic_loss=metrics_d["critic_loss"],
+                    gen_loss=metrics_g["generator_loss"],
+                    w_est=metrics_d["wasserstein_estimate"],
+                    gp=metrics_d["gradient_penalty"],
+                    step_time_sec=step_time
+                )
 
         print()  # Newline after epoch progress
 
@@ -322,12 +339,22 @@ def train_cwgan_gp(
             is_historical=is_hist
         )
 
+        # Stop cleanly before the time budget runs out (e.g. Kaggle's 12-hour session limit),
+        # leaving a fresh checkpoint to resume from in the next session.
+        if time_budget_hours is not None and epoch < epochs:
+            elapsed = time.time() - run_start
+            if elapsed + 1.5 * epoch_dur > time_budget_hours * 3600:
+                print(f"[TIME BUDGET] {elapsed / 3600:.2f}h used of {time_budget_hours}h; "
+                      f"stopping after epoch {epoch}. Resume continues from epoch {epoch + 1}.")
+                stopped_for_time = True
+                break
+
     # Clean exit
     if killer.kill_now:
         print("[SHUTDOWN] Process safely halted. Latest checkpoint and all logs successfully preserved.")
 
     return {
-        "completed": not killer.kill_now,
+        "completed": not killer.kill_now and not stopped_for_time,
         "last_epoch": epoch if 'epoch' in locals() else start_epoch - 1,
         "history": history
     }

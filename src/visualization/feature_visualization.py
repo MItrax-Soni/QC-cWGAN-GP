@@ -14,14 +14,15 @@ import torch
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 from src.data.dataset import FacialExpressionDataset
 from src.evaluation.generative_metrics import extract_dataset_embeddings
 
 
 def generate_tsne_visualization(
-    real_manifest_path: str = r"d:\Projects\GAN\data\splits\pilot_manifest.csv",
-    synthetic_manifest_path: str = r"d:\Projects\GAN\data\synthetic\synthetic_manifest.csv",
-    output_fig_path: str = r"d:\Projects\GAN\results\figures\tsne_feature_space.png",
+    real_manifest_path: str = project_path("data", "splits", "pilot_manifest.csv"),
+    synthetic_manifest_path: str = project_path("data", "synthetic", "synthetic_manifest.csv"),
+    output_fig_path: str = project_path("results", "figures", "tsne_feature_space.png"),
     max_samples: int = 200
 ):
     """
@@ -45,25 +46,22 @@ def generate_tsne_visualization(
     real_embs = extract_dataset_embeddings(real_tensor)
 
     # Synthetic samples
-    syn_embs = None
-    if os.path.exists(synthetic_manifest_path):
-        import pandas as pd
-        from PIL import Image
-        import torchvision.transforms as T
+    if not os.path.exists(synthetic_manifest_path):
+        raise FileNotFoundError(f"Synthetic manifest not found: {synthetic_manifest_path} (run --mode filter first)")
+    import pandas as pd
+    from PIL import Image
+    import torchvision.transforms as T
 
-        syn_df = pd.read_csv(synthetic_manifest_path)
-        if len(syn_df) > 0:
-            syn_imgs = []
-            transform = T.Compose([
-                T.Resize((64, 64)),
-                T.ToTensor(),
-                T.Normalize([0.5, 0.5, 0.5], [0.5, 0.5, 0.5])
-            ])
-            for _, row in syn_df.iterrows():
-                pil_img = Image.open(row["image_path"]).convert("RGB")
-                syn_imgs.append(transform(pil_img))
-            syn_tensor = torch.stack(syn_imgs, dim=0)
-            syn_embs = extract_dataset_embeddings(syn_tensor)
+    syn_df = pd.read_csv(synthetic_manifest_path)
+    if len(syn_df) == 0:
+        raise ValueError(f"Synthetic manifest is empty: {synthetic_manifest_path}")
+    transform = T.Compose([
+        T.Resize((64, 64)),
+        T.ToTensor(),
+        T.Normalize([0.5, 0.5, 0.5], [0.5, 0.5, 0.5])
+    ])
+    syn_imgs = [transform(Image.open(row["image_path"]).convert("RGB")) for _, row in syn_df.iterrows()]
+    syn_embs = extract_dataset_embeddings(torch.stack(syn_imgs, dim=0))
 
     # Combine embeddings
     if syn_embs is not None and len(syn_embs) > 0:

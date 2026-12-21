@@ -1,6 +1,6 @@
-Ablation_Setting,Retained_Samples,Retention_Rate,Quality_Control,Diversity_Guaranteed
-No Filtering (Raw Generated),40,100.0,None,False
-Stage 1 (Critic Filter Only),20,50.0,Wasserstein Score Quantile,False
-Stage 1 + 2 (Critic + Similarity),20,50.0,Score + ResNet Feature Bounds,False
-Stage 1 + 2 + 3 (+ pHash Unique),20,50.0,Score + Sim + Perceptual Hash,False
-Proposed (All 4 Stages + Adaptive),12,30.0,Full 4-Stage Adaptive Filtering,True
+Ablation_Setting,Stage_Survivors,Survival_Rate (%),Synthetic_Images_Used,Seeds,Accuracy (%),Accuracy Std,Macro F1 (%),Macro F1 Std,Minority Recall (%),Minority Recall Std,Contempt Recall (%),Contempt Recall Std,Sleepy Recall (%),Sleepy Recall Std
+No Filtering (Raw Generated),12000,100.0,4000,3,76.69,0.66,72.57,0.29,68.05,1.96,57.35,10.6,81.82,3.03
+Stage 1 (Critic Filter Only),5822,48.5,3560,3,77.24,1.07,73.6,1.31,69.15,3.45,53.92,2.25,87.88,5.25
+Stages 1+2 (+ Similarity),3959,33.0,3560,3,76.94,0.36,73.25,0.16,71.32,3.4,60.78,7.55,89.9,7.63
+Stages 1+2+3 (+ pHash Unique),3768,31.4,3560,3,77.82,0.62,73.92,0.42,71.16,2.96,61.27,1.7,83.84,6.31
+All 4 Stages (Proposed),3560,29.7,3560,3,77.49,0.99,74.07,1.62,72.57,0.38,65.2,3.39,85.86,1.75

@@ -70,7 +70,10 @@ class CriticFilter:
         labels = torch.full((N,), class_id, dtype=torch.long, device=self.device)
 
         with torch.no_grad():
-            scores = self.critic(candidate_images.to(self.device), labels).squeeze(-1).cpu()
+            scores = torch.cat([
+                self.critic(candidate_images[i:i + 512].to(self.device), labels[i:i + 512]).squeeze(-1).cpu()
+                for i in range(0, N, 512)
+            ])
 
         threshold = self.class_thresholds.get(class_id, 0.0)
         accepted_mask = scores >= threshold
@@ -80,6 +83,9 @@ class CriticFilter:
         # to ensure downstream filtering stages remain active and verifiable.
         if not accepted_mask.any() and len(scores) > 0:
             adaptive_thresh = float(np.percentile(scores.numpy(), 50.0))  # Top 50% of candidates
+            print(f"  [WARNING] Stage 1: no candidate reached the validation threshold "
+                  f"({threshold:+.3f}) for class {class_id}; falling back to the top 50% of candidates "
+                  f"(threshold {adaptive_thresh:+.3f}). Report this deviation with the results.")
             accepted_mask = scores >= adaptive_thresh
             threshold = adaptive_thresh
 

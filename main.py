@@ -7,6 +7,7 @@ import os
 import sys
 import argparse
 import unittest
+from src.utils.paths import project_path
 
 
 def run_tests():
@@ -67,9 +68,12 @@ Available Modes:
     )
     parser.add_argument("--epochs", type=int, default=5, help="Number of training epochs")
     parser.add_argument("--batch_size", type=int, default=32, help="Batch size")
-    parser.add_argument("--checkpoint", type=str, default=r"d:\Projects\GAN\checkpoints\pilot_5ep\latest.pt", help="Path to checkpoint")
-    parser.add_argument("--manifest", type=str, default=r"d:\Projects\GAN\data\splits\pilot_manifest.csv", help="Dataset manifest CSV path")
-    parser.add_argument("--experiment_id", type=str, default="cwgan_gp_local", help="Experiment ID / directory name")
+    parser.add_argument("--checkpoint", type=str, default=project_path("experiments", "cwgan_gp_full", "checkpoints", "latest.pt"), help="Path to checkpoint")
+    parser.add_argument("--manifest", type=str, default=project_path("data", "splits", "train_manifest.csv"), help="Dataset manifest CSV path")
+    parser.add_argument("--experiment_id", type=str, default="cwgan_gp_full", help="Experiment ID / directory name")
+    parser.add_argument("--cache", type=str, default=None, help="Pre-cropped face cache (.npz) from src/data/face_cache.py")
+    parser.add_argument("--num_workers", type=int, default=None, help="DataLoader workers (default: config value)")
+    parser.add_argument("--time_budget_hours", type=float, default=None, help="Stop cleanly with a checkpoint before this many hours")
 
     args = parser.parse_args()
 
@@ -86,7 +90,10 @@ Available Modes:
             manifest_path=args.manifest,
             experiment_id=args.experiment_id,
             epochs=args.epochs,
-            batch_size=args.batch_size
+            batch_size=args.batch_size,
+            cache_path=args.cache,
+            num_workers=args.num_workers,
+            time_budget_hours=args.time_budget_hours
         )
 
     elif args.mode == "train_vae":
@@ -107,17 +114,16 @@ Available Modes:
 
     elif args.mode == "train_classifier":
         from src.training.train_classifier import train_and_evaluate_classifier
-        from src.data.augmented_dataset import get_augmented_dataloader
-        from src.data.dataset import get_dataloader
+        from src.data.augmented_dataset import get_augmented_dataloader, get_eval_dataloader
 
         train_loader = get_augmented_dataloader(
-            real_manifest_path=r"d:\Projects\GAN\data\splits\pilot_manifest.csv",
-            synthetic_manifest_path=r"d:\Projects\GAN\data\synthetic\synthetic_manifest.csv",
+            real_manifest_path=project_path("data", "splits", "train_manifest.csv"),
+            synthetic_manifest_path=project_path("data", "synthetic", "synthetic_manifest.csv"),
             batch_size=args.batch_size,
             is_train=True
         )
-        val_loader = get_dataloader(r"d:\Projects\GAN\data\splits\valid_manifest.csv", batch_size=args.batch_size, shuffle=False)
-        test_loader = get_dataloader(r"d:\Projects\GAN\data\splits\test_manifest.csv", batch_size=args.batch_size, shuffle=False)
+        val_loader = get_eval_dataloader(project_path("data", "splits", "valid_manifest.csv"))
+        test_loader = get_eval_dataloader(project_path("data", "splits", "test_manifest.csv"))
 
         train_and_evaluate_classifier(
             train_loader=train_loader,

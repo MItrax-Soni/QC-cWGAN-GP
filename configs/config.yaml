@@ -8,7 +8,8 @@ project:
 # Dataset Configuration
 dataset:
   name: "9 Facial Expressions for YOLO"
-  raw_zip_path: "C:/Users/mitra/Downloads/archive.zip"
+  # Relative paths resolve from the project root. Override with the GAN_DATASET_ZIP environment variable.
+  raw_zip_path: "data/raw/archive.zip"
   root_dir: "data"
   raw_dir: "data/raw"
   processed_dir: "data/processed"
@@ -65,18 +66,30 @@ training:
 
 # Quality Filtering Stages
 filtering:
+  minority_classes: [1, 7]      # contempt (2,543 train faces), sleepy (1,051 train faces)
+  candidates_per_class: 6000    # generated per minority class before filtering
+  target_per_class: 2000        # kept per class after Stage 4 (diversity selection)
   stage1_critic:
     method: "percentile"
     validation_quantile: 0.35
   stage2_similarity:
-    max_cosine_similarity: 0.85
+    # Bounds are calibrated per class on held-out validation faces: the nearest-real-neighbour
+    # cosine similarity of each validation face to the training reference pool gives a
+    # distribution; synthetic faces must fall between its lower and upper quantiles.
+    # (Fixed bounds do not work: post-ReLU ResNet features make all cosines high.)
+    method: "validation_quantile"
+    lower_quantile: 0.05
+    upper_quantile: 0.99
+    reference_pool_per_class: 2000
+    min_cosine: 0.30            # used only when method == "fixed"
+    max_cosine: 0.85            # used only when method == "fixed"
     feature_extractor: "resnet18"
   stage3_duplicate:
     hash_algorithm: "phash"
-    max_hamming_distance: 6
+    max_hamming_distance: 6     # against real minority training faces and accepted synthetic faces
   stage4_diversity:
-    algorithm: "k_medoids"
-    diversity_metric: "cosine"
+    algorithm: "greedy_max_min"
+    diversity_metric: "euclidean_on_l2_normalized_features"
 
 # Classifier Settings
 classifier:
@@ -87,10 +100,11 @@ classifier:
   lr: 0.001
   batch_size: 64
   early_stopping_patience: 10
+  seeds: [42, 43, 44]          # each benchmark regime is trained once per seed; mean and std reported
 
 # Hardware & System Defaults
 hardware:
-  preferred_device: "cpu"
-  allow_cuda: false  # Kepler GT 710 unsupported in PyTorch 2.x
+  preferred_device: "auto"
+  allow_cuda: true  # CUDA is used only if this PyTorch build supports the GPU (GT 710 / sm_35 falls back to CPU)
   mixed_precision: false
   ram_threshold_gb: 0.5

@@ -24,7 +24,7 @@ This repository provides an end-to-end, reproducible research implementation of 
 ## 2. Repository Structure
 
 ```
-d:/Projects/GAN/
+QC-cWGAN-GP/
 ├── .agents/
 │   └── rules/gan-rule.md              # Research and engineering constraints
 ├── 9 Facial Expressions you need/     # Reference dataset annotations & configuration
@@ -63,7 +63,7 @@ d:/Projects/GAN/
 The dataset ("9 Facial Expressions for YOLO", ~4 GB) contains 9 emotion categories:
 - `angry`, `contempt`, `disgust`, `fear`, `happy`, `natural`, `sad`, `sleepy`, `surprised`
 
-The empirical audit discovered an **imbalance ratio of 13.16:1**, where `natural` and `happy` dominate, while `contempt` and `sleepy` constitute the extreme minority tail:
+The empirical audit discovered an **imbalance ratio of 13.16:1**, where `happy`, `sad` and `angry` dominate (13,831 / 11,969 / 11,193 training images), while `contempt` (2,543) and `sleepy` (1,051) form the minority tail:
 - `yolo_parser.py`: Parses normalized YOLO bounding boxes `[class_id, x_center, y_center, width, height]` and converts them into pixel coordinates with boundary clamping.
 - `preprocessing.py`: Crops facial regions, resizes via bilinear interpolation to $64 \times 64$, and normalizes pixel values to $[-1, 1]$.
 - `split_data.py`: Creates train, validation, and test splits with zero test data leakage.
@@ -80,43 +80,105 @@ The empirical audit discovered an **imbalance ratio of 13.16:1**, where `natural
 
 ### 4.2 4-Stage Adaptive Quality Filtering
 1. **Critic-Score Filter** (`src/filtering/critic_filter.py`): Rejects samples falling below class-specific validation score quantiles.
-2. **Feature Similarity Filter** (`src/filtering/similarity_filter.py`): Computes 512-dim normalized feature representations using a pretrained ResNet-18 backbone; enforces cosine similarity bounds ($0.30 \le \cos(\theta) \le 0.85$) against real training faces to prevent both noise outliers and direct training memorization.
-3. **Perceptual Duplicate Filter** (`src/filtering/duplicate_filter.py`): Computes perceptual hashes (pHash) and discards near-duplicates within Hamming distance $\le 6$.
+2. **Feature Similarity Filter** (`src/filtering/similarity_filter.py`): Computes 512-dim normalized feature representations using a pretrained ResNet-18 backbone; keeps a candidate only if its nearest-neighbour cosine similarity to real training faces lies within per-class bounds calibrated on the validation split (low quantile 0.05, high quantile 0.99), rejecting both outliers and near-copies of training images.
+3. **Perceptual Duplicate Filter** (`src/filtering/duplicate_filter.py`): Computes perceptual hashes (pHash) and discards near-duplicates within Hamming distance $\le 6$, both among candidates and against real minority-class training faces.
 4. **Diversity Maximization** (`src/filtering/diversity_filter.py`): Executes greedy facility dispersion in feature space to retain candidates that maximize pairwise Euclidean distance, guaranteeing expansive coverage of minority class modes.
 
 ---
 
 ## 5. Experimental Results
 
-Downstream evaluation was conducted by training a ResNet-18 emotion classifier on identical held-out test splits (1,700 images) across different augmentation regimes:
+All numbers below come from full-dataset runs on a Kaggle Tesla T4 (2026-12-21/22) and are
+generated from the CSVs in `results/tables/` by `python -m src.evaluation.report_tables`.
+Earlier numbers in this repository came from a 450-image pilot split with preprocessing bugs and
+are withdrawn (see `IMPLEMENTATION_STATUS.md`, Section 0).
 
-### 5.1 Comparative Benchmark Table
+**Setup.**
+- Data: train 64,864 / validation 1,720 / test 1,700 face crops (64×64), 9 classes; minority
+  classes for augmentation: `contempt` (2,543 train) and `sleepy` (1,051 train).
+- Generative models: cWGAN-GP 250 epochs (10.2 GPU-hours); conditional VAE and vanilla cGAN
+  50 epochs each. Training curves: `results/figures/generative_training_curves.png`.
+- Classifier: ImageNet-pretrained ResNet-18, up to 50 epochs with early stopping on validation
+  macro F1 (patience 10), seeds 42/43/44. Every regime except the baseline uses the same
+  traditional augmentation (flip + colour jitter); synthetic regimes only add images to
+  `contempt` and `sleepy`. Test metrics are reported as mean ± std over the 3 seeds.
 
-| Augmentation Method | Test Accuracy (%) | Macro F1 | Minority Recall (%) |
-|---|:---:|:---:|:---:|
-| **Baseline (Original Imbalanced)** | 20.64% | 0.1951 | 46.79% |
-| **Traditional Augmentation (Flips + Jitter)** | 23.29% | 0.2150 | 55.67% |
-| **Proposed cWGAN-GP + Quality Filter** | **19.10%** | **0.2040** | **57.70%** |
+### 5.1 Benchmark (test set, mean ± std over 3 seeds)
 
-> **Key Finding:** The proposed Adaptive Quality-Controlled cWGAN-GP achieved the **highest Minority Class Recall (57.70%)**, representing an absolute **+10.91% improvement over the baseline** and **+2.03% over traditional augmentation**.
+| Regime | Seeds | Synthetic imgs | Accuracy (%) | Macro F1 (%) | Minority Recall (%) | Contempt Recall (%) | Sleepy Recall (%) |
+|---|---|---|---|---|---|---|---|
+| No Augmentation (Baseline) | 3 | 0 | 75.79 ± 0.94 | 71.87 ± 1.25 | 66.43 ± 5.10 | 54.90 ± 7.26 | 82.83 ± 6.31 |
+| Traditional Augmentation | 3 | 0 | 77.33 ± 0.12 | 73.50 ± 0.73 | 69.83 ± 3.26 | 58.33 ± 6.63 | 85.86 ± 4.63 |
+| VAE-based Augmentation | 3 | 4000 | 77.10 ± 0.42 | 73.48 ± 0.48 | 70.50 ± 0.57 | 59.31 ± 5.57 | 86.87 ± 4.63 |
+| Vanilla cGAN Augmentation | 3 | 4000 | 76.51 ± 0.50 | 72.57 ± 1.04 | 68.17 ± 5.74 | 59.80 ± 5.95 | 84.85 ± 8.02 |
+| cWGAN-GP (No Filtering) | 3 | 4000 | 76.69 ± 0.66 | 72.57 ± 0.29 | 68.05 ± 1.96 | 57.35 ± 10.60 | 81.82 ± 3.03 |
+| cWGAN-GP + Quality Filter (Proposed) | 3 | 3560 | 77.49 ± 0.99 | 74.07 ± 1.62 | 72.57 ± 0.38 | 65.20 ± 3.39 | 85.86 ± 1.75 |
+| Ablation: Stage 1 only | 3 | 3560 | 77.24 ± 1.07 | 73.60 ± 1.31 | 69.15 ± 3.45 | 53.92 ± 2.25 | 87.88 ± 5.25 |
+| Ablation: Stages 1+2 | 3 | 3560 | 76.94 ± 0.36 | 73.25 ± 0.16 | 71.32 ± 3.40 | 60.78 ± 7.55 | 89.90 ± 7.63 |
+| Ablation: Stages 1+2+3 | 3 | 3560 | 77.82 ± 0.62 | 73.92 ± 0.42 | 71.16 ± 2.96 | 61.27 ± 1.70 | 83.84 ± 6.31 |
 
-### 5.2 Multi-Stage Filtering Ablation Study
+Minority recall is the mean recall of `contempt`, `disgust` and `sleepy`.
 
-| Ablation Stage | Retained Candidates | Retention Rate (%) | Quality Mechanism | Diversity Guarantee |
-|---|:---:|:---:|---|:---:|
-| **Raw Synthetic (No Filter)** | 40 | 100.0% | None | False |
-| **Stage 1 (Critic Filter Only)** | 20 | 50.0% | Wasserstein Quantile Cutoff | False |
-| **Stage 1 + 2 (Critic + Similarity)** | 20 | 50.0% | Embedding Bounds ($[0.30, 0.85]$) | False |
-| **Stage 1 + 2 + 3 (+ pHash Unique)** | 20 | 50.0% | Perceptual Hash Deduplication | False |
-| **Proposed (All 4 Stages + Adaptive)** | **12** | **30.0%** | Full 4-Stage Adaptive Pipeline | **True** |
+### 5.2 Filtering statistics (6,000 candidates per class, target 2,000)
 
-All figures are persisted in `results/figures/`:
-- `class_distribution.png`: Empirical dataset class imbalance.
-- `pilot_loss_curves.png`: 4-panel cWGAN-GP convergence dashboard.
-- `filtering_stages_comparison.png`: Visual progression of filtered synthetic faces.
-- `model_comparison_bar.png`: Comparative accuracy, macro F1, and minority recall bar chart.
-- `ablation_study_chart.png`: Sample retention dynamics across filtering stages.
-- `confusion_matrix_*.png`: Class-wise confusion matrices for all evaluated models.
+| Class | Class_ID | Candidates | Critic_Accepted | Similarity_Accepted | Unique_Samples | Final_Accepted |
+|---|---|---|---|---|---|---|
+| contempt | 1 | 6000 | 2970 | 2311 | 2208 | 2000 |
+| sleepy | 7 | 6000 | 2852 | 1648 | 1560 | 1560 |
+
+Thresholds were calibrated on the validation split: stage 1 keeps scores above the 35th percentile
+of real validation critic scores; stage 2 uses per-class nearest-neighbour cosine bounds from real
+validation faces (contempt [0.880, 0.992], sleepy [0.769, 0.993]); stage 3 rejects images within
+Hamming distance 6 of each other or of a real minority training face.
+
+### 5.3 Classifier-based ablation (equal-size synthetic sets, 3 seeds)
+
+| Setting | Stage survivors | Survival (%) | Synthetic imgs | Seeds | Accuracy (%) | Macro F1 (%) | Minority Recall (%) |
+|---|---|---|---|---|---|---|---|
+| No Filtering (Raw Generated) | 12000 | 100.0 | 4000 | 3 | 76.69 ± 0.66 | 72.57 ± 0.29 | 68.05 ± 1.96 |
+| Stage 1 (Critic Filter Only) | 5822 | 48.5 | 3560 | 3 | 77.24 ± 1.07 | 73.60 ± 1.31 | 69.15 ± 3.45 |
+| Stages 1+2 (+ Similarity) | 3959 | 33.0 | 3560 | 3 | 76.94 ± 0.36 | 73.25 ± 0.16 | 71.32 ± 3.40 |
+| Stages 1+2+3 (+ pHash Unique) | 3768 | 31.4 | 3560 | 3 | 77.82 ± 0.62 | 73.92 ± 0.42 | 71.16 ± 2.96 |
+| All 4 Stages (Proposed) | 3560 | 29.7 | 3560 | 3 | 77.49 ± 0.99 | 74.07 ± 1.62 | 72.57 ± 0.38 |
+
+Each ablation row adds the same number of images (a random subset of that stage's survivors), so
+the rows differ only in which filter stages were applied. The raw row uses 4,000 images.
+
+### 5.4 Findings
+
+1. **Filtering helps relative to unfiltered cWGAN-GP samples.** With fewer images (3,560 vs
+   4,000), the filtered set improves macro F1 by +1.5 points (74.07 vs 72.57), minority recall by
+   +4.5 points (72.57 vs 68.05) and contempt recall by +7.9 points (65.2 vs 57.4).
+2. **Against traditional augmentation alone the gains are small.** Accuracy +0.16 and macro F1
+   +0.57 points are within one seed standard deviation. Minority recall +2.7 points and contempt
+   recall +6.9 points are larger, with lower variance across seeds, but 3 seeds are not enough
+   for a significance claim.
+3. **Unfiltered generative augmentation does not beat traditional augmentation.** VAE, cGAN and
+   raw cWGAN-GP samples are all at or below the traditional-augmentation regime on accuracy and
+   macro F1.
+4. **The ablation shows no clean monotonic trend.** Accuracy and macro F1 stay within about one
+   point across stages. Minority recall rises from 69.2 (stage 1) to 71.3 (stages 1+2) and 72.6
+   (all 4 stages), and the full pipeline has the lowest variance. For `sleepy`, stages 1–3 left
+   only 1,560 images, so stage 4 had nothing to remove; the "Stages 1+2+3" and "All 4 stages" sets
+   differ only in their `contempt` images.
+
+### 5.5 Deviations from the plan
+
+- cWGAN-GP was trained for 250 epochs, not 1,000 (compute budget); the Wasserstein estimate had
+  levelled off at about 14–15 by epoch 50. The VAE and cGAN were trained for 50 epochs.
+- `sleepy` reached only 1,560 filtered images (target 2,000), so the proposed and ablation regimes
+  add 3,560 images instead of 4,000.
+- Stage 2 uses validation-calibrated bounds instead of the fixed [0.30, 0.85] range
+  (`filtering.stage2.method: validation_quantile` in `configs/config.yaml`); the fixed range
+  accepted almost every candidate.
+
+### Figures (`results/figures/`)
+- `architecture_accuracy_comparison.png`: all regimes, with seed standard deviation as error bars.
+- `ablation_study_chart.png`: ablation metrics with error bars.
+- `generative_training_curves.png`: cWGAN-GP, VAE and cGAN training curves.
+- `confusion_matrix_<regime>_seed42.png`: test confusion matrices (seed 42).
+- `class_distribution.png`, `sample_face_crops_grid.png`: dataset overview.
+- Generator samples: `experiments/{cwgan_gp_full,vae_full,cgan_full}/samples/`.
 
 ---
 
@@ -124,64 +186,69 @@ All figures are persisted in `results/figures/`:
 
 ### Prerequisites
 - Python 3.10+
-- PyTorch 2.0+
-- CPU or CUDA-capable GPU (Notebook provided for cloud GPU execution)
+- PyTorch 2.1+
+- A CUDA GPU supported by your PyTorch build for training (the code falls back to CPU
+  otherwise). Full-scale training was run on Kaggle T4 GPUs; see `kaggle/README.md`.
 
 ```bash
-# Clone repository
-cd d:/Projects/GAN
-
-# Install dependencies
+git clone https://github.com/MItrax-Soni/QC-cWGAN-GP.git
+cd QC-cWGAN-GP
 pip install -r requirements.txt
+
+# Dataset: "9 Facial Expressions for YOLO" (Kaggle: aklimarimi/8-facial-expressions-for-yolo).
+# Put archive.zip in data/raw/, or point GAN_DATASET_ZIP at the zip or at the extracted folder
+# that contains "9 Facial Expressions you need/".
+export GAN_DATASET_ZIP=/path/to/archive.zip
 ```
 
-### Running the Full Pipeline via CLI (`main.py`)
+### Running the pipeline via CLI (`main.py`)
 
 ```bash
-# 1. Run full unit test suite (18 tests)
+# Unit tests (dataset-dependent tests are skipped when the dataset is absent)
 python main.py --mode test
 
-# 2. Audit hardware and dataset
-python main.py --mode audit
+# Optional: pre-crop all faces once (much faster training; identical tensors)
+python -m src.data.face_cache --manifest data/splits/train_manifest.csv --output data/processed/train_64.npz
 
-# 3. Train cWGAN-GP model
-python main.py --mode train_wgan --epochs 5 --batch_size 32
+# Train cWGAN-GP on the full training split (resumes automatically; stops cleanly at the time budget)
+python main.py --mode train_wgan --experiment_id cwgan_gp_full --epochs 250 --batch_size 64 \
+    --cache data/processed/train_64.npz --num_workers 4 --time_budget_hours 11
 
-# 4. Run 4-stage adaptive quality filtering
-python main.py --mode filter --checkpoint checkpoints/pilot_5ep/latest.pt
+# Train the baselines
+python main.py --mode train_vae --epochs 50 --batch_size 64
+python main.py --mode train_cgan --epochs 50 --batch_size 64
 
-# 5. Generate synthetic samples for inspection
-python main.py --mode generate --checkpoint checkpoints/pilot_5ep/latest.pt
+# 4-stage quality filtering (default checkpoint: experiments/cwgan_gp_full/checkpoints/latest.pt)
+python main.py --mode filter
 
-# 6. Train downstream ResNet-18 classifier
-python main.py --mode train_classifier --epochs 10 --batch_size 32
+# Inspect samples from a checkpoint
+python main.py --mode generate
 
-# 7. Run comparative evaluation benchmarks
-python main.py --mode evaluate --epochs 5
-
-# 8. Generate ablation study report and chart
+# Benchmarks and ablation (see src/evaluation/run_three_model_benchmark.py and ablation.py)
+python main.py --mode evaluate
 python main.py --mode ablation
-
-# 9. Run 3-architecture comparative benchmark suite (Table 5.1 Replication)
-python main.py --mode compare_all
-
-# 10. Run all core phases end-to-end
-python main.py --mode all
 ```
+
+Missing checkpoints, synthetic data or statistics stop the run with an error; nothing falls
+back to untrained models or placeholder numbers.
 
 ---
 
-## 7. Extended 1,000-Epoch Training on Google Colab
+## 7. Running on Kaggle GPUs (how the reported results were produced)
 
-For extended training towards 1,000 epochs with high throughput, upload the self-contained notebook:
-```
-notebooks/cWGAN_GP_1000_Epochs.ipynb
-```
-The notebook is configured with:
-- Google Drive automatic checkpoint syncing.
-- GPU acceleration (T4 / V100 / A100).
-- Automatic resumption from latest checkpoints.
-- Out-of-memory recovery and periodic fixed-noise visual tracking.
+`kaggle/kaggle_runner.py` runs the pipeline as Kaggle script kernels within Kaggle's 12-hour
+session limit; `kaggle/README.md` has the commands. The reported results used three sessions
+on a Tesla T4:
+
+| Session | Stages | Wall clock |
+|---|---|---|
+| run1 | cWGAN-GP, 250 epochs (≈148 s/epoch) | 10.2 h |
+| run2 | conditional VAE + vanilla cGAN, 50 epochs each | 2.1 h |
+| run3 | filtering, synthetic sets, 9 regimes × 3 seeds benchmark, ablation | 6.8 h |
+
+Training and the benchmark resume from the previous session's output if a session hits its time
+budget. `notebooks/cWGAN_GP_1000_Epochs.ipynb` is the older Colab notebook for longer runs; it was
+not used for the reported results.
 
 ---
 

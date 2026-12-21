@@ -4,11 +4,14 @@ Reads YAML configuration files and returns strongly-typed dictionaries.
 """
 
 import os
+import sys
 import yaml
 from typing import Dict, Any
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import CONFIG_PATH
 
 
-def load_config(config_path: str = r"d:\Projects\GAN\configs\config.yaml") -> Dict[str, Any]:
+def load_config(config_path: str = CONFIG_PATH) -> Dict[str, Any]:
     """
     Loads YAML project configuration file safely.
     """

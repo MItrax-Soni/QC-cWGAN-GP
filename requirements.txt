@@ -1,18 +1,21 @@
-# Core Deep Learning
-torch>=2.14.0
-torchvision>=0.29.0
+# Core Deep Learning (tested with torch 2.11 on Kaggle T4 and 2.16 CPU locally)
+torch>=2.1
+torchvision>=0.16
 
 # Scientific Computing & Data
-numpy>=2.0.0
-pandas>=3.0.0
-scipy>=1.18.0
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
 
 # Image Processing & Perceptual Analysis
-pillow>=12.0.0
-imagehash>=4.3.0
-PyWavelets>=1.10.0
+pillow>=10.0
+imagehash>=4.3
+PyWavelets>=1.4
 
 # Visualization & Logging
-matplotlib>=3.11.0
-tqdm>=4.70.0
-PyYAML>=6.0.0
+matplotlib>=3.7
+tqdm>=4.65
+PyYAML>=6.0
+
+# Cloud GPU runs (optional)
+kaggle>=1.7

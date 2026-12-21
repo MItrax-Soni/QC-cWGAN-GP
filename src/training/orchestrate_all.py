@@ -16,6 +16,7 @@ import time
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 from src.training.train_vae import train_vae
 from src.training.train_cgan import train_cgan
 from src.evaluation.generate_comparative_data import (
@@ -39,7 +40,7 @@ def run_comparative_pipeline(
     print("Architectures: Conditional VAE | Vanilla cGAN | Adaptive cWGAN-GP")
     print("="*70 + "\n")
 
-    manifest = r"d:\Projects\GAN\data\splits\pilot_manifest.csv"
+    manifest = project_path("data", "splits", "train_manifest.csv")
 
     # Step 1: Train VAE
     if not skip_training:
@@ -60,7 +61,7 @@ def run_comparative_pipeline(
     # Step 4: Quality-Controlled Filtering on cWGAN-GP
     print("\n>>> [Step 4/5] Executing 4-Stage Adaptive Quality Filtering on cWGAN-GP...")
     run_adaptive_filtering_pipeline(
-        checkpoint_path=r"d:\Projects\GAN\experiments\cwgan_gp_1000ep\checkpoints\latest.pt",
+        checkpoint_path=project_path("experiments", "cwgan_gp_full", "checkpoints", "latest.pt"),
         candidates_per_class=30
     )
 

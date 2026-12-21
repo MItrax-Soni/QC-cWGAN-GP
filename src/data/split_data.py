@@ -12,6 +12,7 @@ from typing import List, Dict
 
 # Ensure project root is in sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path, DATASET_ZIP
 from src.data.yolo_parser import parse_yolo_line, id_to_class_name
 
 
@@ -67,8 +68,8 @@ def index_split(
 
 
 def generate_manifests(
-    zip_path: str = r"C:\Users\mitra\Downloads\archive.zip",
-    output_dir: str = r"d:\Projects\GAN\data\splits",
+    zip_path: str = DATASET_ZIP,
+    output_dir: str = project_path("data", "splits"),
     pilot_samples_per_class: int = 50,
     seed: int = 42
 ):

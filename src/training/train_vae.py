@@ -15,21 +15,25 @@ import torchvision.utils as vutils
 
 # Ensure root path resolution
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+from src.utils.paths import project_path
 from src.models.vae import ConditionalVAE, compute_vae_loss
 from src.data.dataset import get_dataloader
 from src.utils.device import get_device
 
 
 def train_vae(
-    manifest_path: str = r"d:\Projects\GAN\data\splits\pilot_manifest.csv",
+    manifest_path: str = project_path("data", "splits", "train_manifest.csv"),
     epochs: int = 1000,
     batch_size: int = 32,
     lr: float = 0.0005,
     latent_dim: int = 128,
     sample_interval: int = 50,
     historical_interval: int = 100,
-    output_dir: str = r"d:\Projects\GAN\experiments\vae_1000ep",
-    device: torch.device = None
+    output_dir: str = project_path("experiments", "vae_full"),
+    device: torch.device = None,
+    cache_path: str = None,
+    num_workers: int = 0,
+    time_budget_hours: float = None
 ):
     """
     Trains Conditional VAE baseline with crash-proof checkpointing and logging.
@@ -51,7 +55,13 @@ def train_vae(
     print(f"Device: {device} | Target Epochs: {epochs} | Batch Size: {batch_size} | LR: {lr}")
     print(f"=======================================================\n")
 
-    loader = get_dataloader(manifest_path, batch_size=batch_size, shuffle=True)
+    if cache_path:
+        from src.data.face_cache import get_cached_dataloader
+        loader = get_cached_dataloader(cache_path, batch_size=batch_size, shuffle=True,
+                                       num_workers=num_workers, pin_memory=(device.type == "cuda"))
+        print(f"Using face cache: {cache_path}")
+    else:
+        loader = get_dataloader(manifest_path, batch_size=batch_size, shuffle=True, num_workers=num_workers)
     model = ConditionalVAE(latent_dim=latent_dim, num_classes=9).to(device)
     optimizer = optim.Adam(model.parameters(), lr=lr)
 
@@ -71,7 +81,18 @@ def train_vae(
     if not os.path.exists(metrics_csv):
         pd.DataFrame(columns=["epoch", "loss", "recon_loss", "kld", "duration_sec"]).to_csv(metrics_csv, index=False)
 
+    run_start = time.time()
+    epoch = start_epoch - 1  # last completed epoch if the loop does not run
     for epoch in range(start_epoch, epochs + 1):
+        # Stop cleanly before the time budget runs out; the last saved checkpoint is resumable.
+        if time_budget_hours is not None and epoch > start_epoch:
+            elapsed = time.time() - run_start
+            per_epoch = elapsed / (epoch - start_epoch)
+            if elapsed + 1.5 * per_epoch > time_budget_hours * 3600:
+                print(f"[TIME BUDGET] {elapsed / 3600:.2f}h used of {time_budget_hours}h; "
+                      f"stopping before epoch {epoch}. Resume continues from epoch {epoch}.")
+                epoch -= 1  # report the last completed epoch
+                break
         model.train()
         total_loss = 0.0
         total_recon = 0.0
@@ -137,7 +158,7 @@ def train_vae(
             hist_path = os.path.join(hist_dir, f"epoch_{epoch:04d}.pt")
             torch.save(ckpt_data, hist_path)
 
-    print(f"\n[VAE COMPLETE] 1,000-Epoch Training Finished. Model saved at: {latest_ckpt}")
+    print(f"\n[VAE] Training stopped after epoch {epoch} of {epochs}. Model saved at: {latest_ckpt}")
     return model
 
 
@@ -145,7 +166,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train Conditional VAE Baseline.")
     parser.add_argument("--epochs", type=int, default=1000, help="Number of epochs")
     parser.add_argument("--batch_size", type=int, default=32, help="Batch size")
-    parser.add_argument("--manifest", type=str, default=r"d:\Projects\GAN\data\splits\pilot_manifest.csv", help="Manifest path")
+    parser.add_argument("--manifest", type=str, default=project_path("data", "splits", "train_manifest.csv"), help="Manifest path")
     args = parser.parse_args()
 
     train_vae(manifest_path=args.manifest, epochs=args.epochs, batch_size=args.batch_size)

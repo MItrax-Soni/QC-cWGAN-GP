@@ -1,7 +1,10 @@
-Model,Accuracy (%),Macro F1 (%),Minority Recall (%)
-No Augmentation (Baseline),27.3,23.39,37.11
-Traditional Augmentation,28.89,28.32,50.11
-VAE-based Augmentation,26.83,24.96,37.8
-Vanilla cGAN Augmentation,22.64,22.87,53.39
-cWGAN-GP (No Filtering),21.52,20.22,41.69
-cWGAN-GP + Quality Filter (Proposed),24.06,23.32,52.96
+Model,Seeds,Synthetic Images,Accuracy (%),Macro F1 (%),Minority Recall (%),Contempt Recall (%),Sleepy Recall (%),Accuracy Std,Macro F1 Std,Minority Recall Std,Contempt Recall Std,Sleepy Recall Std
+No Augmentation (Baseline),3,0,75.79,71.87,66.43,54.9,82.83,0.94,1.25,5.1,7.26,6.31
+Traditional Augmentation,3,0,77.33,73.5,69.83,58.33,85.86,0.12,0.73,3.26,6.63,4.63
+VAE-based Augmentation,3,4000,77.1,73.48,70.5,59.31,86.87,0.42,0.48,0.57,5.57,4.63
+Vanilla cGAN Augmentation,3,4000,76.51,72.57,68.17,59.8,84.85,0.5,1.04,5.74,5.95,8.02
+cWGAN-GP (No Filtering),3,4000,76.69,72.57,68.05,57.35,81.82,0.66,0.29,1.96,10.6,3.03
+cWGAN-GP + Quality Filter (Proposed),3,3560,77.49,74.07,72.57,65.2,85.86,0.99,1.62,0.38,3.39,1.75
+Ablation: Stage 1 only,3,3560,77.24,73.6,69.15,53.92,87.88,1.07,1.31,3.45,2.25,5.25
+Ablation: Stages 1+2,3,3560,76.94,73.25,71.32,60.78,89.9,0.36,0.16,3.4,7.55,7.63
+Ablation: Stages 1+2+3,3,3560,77.82,73.92,71.16,61.27,83.84,0.62,0.42,2.96,1.7,6.31
