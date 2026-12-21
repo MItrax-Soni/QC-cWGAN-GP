@@ -99,11 +99,30 @@ for split in ["train", "valid", "test"]:
 print(f"[timing] caches ready after {time.time() - T0:.0f}s")
 
 # 4. Restore previous experiments and synthetic data from attached run outputs.
+def completed_epochs(exp_dir):
+    """Rows in metrics.csv = completed epochs (0 if no checkpoint)."""
+    if not os.path.isfile(os.path.join(exp_dir, "checkpoints", "latest.pt")):
+        return 0
+    try:
+        with open(os.path.join(exp_dir, "metrics.csv")) as f:
+            return max(sum(1 for _ in f) - 1, 0)
+    except OSError:
+        return 0
+
+
+# Several attached runs may hold copies of the same experiment (a run copies what it restored
+# into its own output); restore the most-trained copy of each.
+best = {}
 for prev_exp in find(os.path.join("GAN", "experiments", "*"), "previous experiments"):
-    dst = os.path.join(CODE_DIR, "experiments", os.path.basename(prev_exp))
-    if os.path.isdir(prev_exp) and not os.path.exists(os.path.join(dst, "checkpoints", "latest.pt")):
-        shutil.copytree(prev_exp, dst, dirs_exist_ok=True)
-        print(f"[resume] restored {os.path.basename(prev_exp)}")
+    if os.path.isdir(prev_exp):
+        name, n_ep = os.path.basename(prev_exp), completed_epochs(prev_exp)
+        if n_ep > 0 and n_ep > best.get(name, ("", 0))[1]:
+            best[name] = (prev_exp, n_ep)
+for name, (src, n_ep) in best.items():
+    dst = os.path.join(CODE_DIR, "experiments", name)
+    if completed_epochs(dst) < n_ep:
+        shutil.copytree(src, dst, dirs_exist_ok=True)
+        print(f"[resume] restored {name} ({n_ep} epochs) from {src}")
 for prev_syn in find(os.path.join("GAN", "data", "synthetic*"), "previous synthetic data"):
     dst = os.path.join(CODE_DIR, "data", os.path.basename(prev_syn))
     if os.path.isdir(prev_syn) and not os.path.exists(dst):
