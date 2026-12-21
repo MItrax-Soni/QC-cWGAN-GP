@@ -42,7 +42,7 @@ class GracefulKiller:
 
 
 def train_cwgan_gp(
-    manifest_path: str = project_path("data", "splits", "pilot_manifest.csv"),
+    manifest_path: str = project_path("data", "splits", "train_manifest.csv"),
     zip_path: str = DATASET_ZIP,
     config_path: str = CONFIG_PATH,
     experiment_id: str = "pilot_run",

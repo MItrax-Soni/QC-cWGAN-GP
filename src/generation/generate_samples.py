@@ -73,7 +73,7 @@ def generate_samples(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate synthetic samples from cWGAN-GP checkpoint.")
-    parser.add_argument("--checkpoint", type=str, default=project_path("experiments", "cwgan_gp_1000ep", "checkpoints", "latest.pt"), help="Path to checkpoint")
+    parser.add_argument("--checkpoint", type=str, default=project_path("experiments", "cwgan_gp_full", "checkpoints", "latest.pt"), help="Path to checkpoint")
     parser.add_argument("--output_dir", type=str, default=project_path("results", "generated_samples"), help="Output directory")
     parser.add_argument("--samples_per_class", type=int, default=8, help="Number of samples per class")
     args = parser.parse_args()

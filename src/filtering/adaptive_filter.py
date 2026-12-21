@@ -262,7 +262,7 @@ def _save_images(images: torch.Tensor, root: str, cname: str, cid: int, prefix: 
 
 
 def run_adaptive_filtering_pipeline(
-    checkpoint_path: str = project_path("experiments", "cwgan_gp_1000ep", "checkpoints", "latest.pt"),
+    checkpoint_path: str = project_path("experiments", "cwgan_gp_full", "checkpoints", "latest.pt"),
     val_manifest: str = project_path("data", "splits", "valid_manifest.csv"),
     train_manifest: str = project_path("data", "splits", "train_manifest.csv"),
     output_dir: str = project_path("data", "synthetic"),

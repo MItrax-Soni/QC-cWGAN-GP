@@ -40,7 +40,7 @@ def run_comparative_pipeline(
     print("Architectures: Conditional VAE | Vanilla cGAN | Adaptive cWGAN-GP")
     print("="*70 + "\n")
 
-    manifest = project_path("data", "splits", "pilot_manifest.csv")
+    manifest = project_path("data", "splits", "train_manifest.csv")
 
     # Step 1: Train VAE
     if not skip_training:
@@ -61,7 +61,7 @@ def run_comparative_pipeline(
     # Step 4: Quality-Controlled Filtering on cWGAN-GP
     print("\n>>> [Step 4/5] Executing 4-Stage Adaptive Quality Filtering on cWGAN-GP...")
     run_adaptive_filtering_pipeline(
-        checkpoint_path=project_path("experiments", "cwgan_gp_1000ep", "checkpoints", "latest.pt"),
+        checkpoint_path=project_path("experiments", "cwgan_gp_full", "checkpoints", "latest.pt"),
         candidates_per_class=30
     )
 

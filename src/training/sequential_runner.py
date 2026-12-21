@@ -24,7 +24,7 @@ from src.evaluation.run_three_model_benchmark import run_full_comparative_suite
 
 
 def wait_for_vae_completion(
-    metrics_path: str = project_path("experiments", "vae_1000ep", "metrics.csv"),
+    metrics_path: str = project_path("experiments", "vae_full", "metrics.csv"),
     target_epochs: int = 1000,
     poll_interval_sec: int = 30
 ):
@@ -46,7 +46,7 @@ def wait_for_vae_completion(
 
 
 def execute_remaining_comparative_pipeline(target_epochs: int = 1000):
-    manifest = project_path("data", "splits", "pilot_manifest.csv")
+    manifest = project_path("data", "splits", "train_manifest.csv")
 
     # 1. Wait for VAE to complete
     wait_for_vae_completion(target_epochs=target_epochs)

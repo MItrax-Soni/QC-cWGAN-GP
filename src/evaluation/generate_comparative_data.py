@@ -23,7 +23,7 @@ from src.training.checkpoint import load_model_weights, GENERATOR_STATE_KEYS, VA
 
 
 def generate_vae_synthetic_data(
-    checkpoint_path: str = project_path("experiments", "vae_1000ep", "checkpoints", "latest.pt"),
+    checkpoint_path: str = project_path("experiments", "vae_full", "checkpoints", "latest.pt"),
     output_dir: str = project_path("data", "synthetic_vae"),
     samples_per_minority_class: int = None,
     minority_classes: list = None,
@@ -74,7 +74,7 @@ def generate_vae_synthetic_data(
 
 
 def generate_cgan_synthetic_data(
-    checkpoint_path: str = project_path("experiments", "cgan_1000ep", "checkpoints", "latest.pt"),
+    checkpoint_path: str = project_path("experiments", "cgan_full", "checkpoints", "latest.pt"),
     output_dir: str = project_path("data", "synthetic_cgan"),
     samples_per_minority_class: int = None,
     minority_classes: list = None,
@@ -126,7 +126,7 @@ def generate_cgan_synthetic_data(
 
 
 def generate_cwgan_unfiltered_data(
-    checkpoint_path: str = project_path("experiments", "cwgan_gp_1000ep", "checkpoints", "latest.pt"),
+    checkpoint_path: str = project_path("experiments", "cwgan_gp_full", "checkpoints", "latest.pt"),
     output_dir: str = project_path("data", "synthetic_cwgan_unfiltered"),
     samples_per_minority_class: int = None,
     minority_classes: list = None,

@@ -23,14 +23,14 @@ from src.utils.device import get_device
 
 
 def train_cgan(
-    manifest_path: str = project_path("data", "splits", "pilot_manifest.csv"),
+    manifest_path: str = project_path("data", "splits", "train_manifest.csv"),
     epochs: int = 1000,
     batch_size: int = 32,
     lr: float = 0.0002,
     latent_dim: int = 100,
     sample_interval: int = 50,
     historical_interval: int = 100,
-    output_dir: str = project_path("experiments", "cgan_1000ep"),
+    output_dir: str = project_path("experiments", "cgan_full"),
     device: torch.device = None,
     cache_path: str = None,
     num_workers: int = 0,
@@ -202,7 +202,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train Vanilla Conditional GAN Baseline.")
     parser.add_argument("--epochs", type=int, default=1000, help="Number of epochs")
     parser.add_argument("--batch_size", type=int, default=32, help="Batch size")
-    parser.add_argument("--manifest", type=str, default=project_path("data", "splits", "pilot_manifest.csv"), help="Manifest path")
+    parser.add_argument("--manifest", type=str, default=project_path("data", "splits", "train_manifest.csv"), help="Manifest path")
     args = parser.parse_args()
 
     train_cgan(manifest_path=args.manifest, epochs=args.epochs, batch_size=args.batch_size)

@@ -24,7 +24,7 @@ This repository provides an end-to-end, reproducible research implementation of 
 ## 2. Repository Structure
 
 ```
-d:/Projects/GAN/
+QC-cWGAN-GP/
 ├── .agents/
 │   └── rules/gan-rule.md              # Research and engineering constraints
 ├── 9 Facial Expressions you need/     # Reference dataset annotations & configuration
@@ -128,50 +128,51 @@ All figures are persisted in `results/figures/`:
 
 ### Prerequisites
 - Python 3.10+
-- PyTorch 2.0+
-- CPU or CUDA-capable GPU (Notebook provided for cloud GPU execution)
+- PyTorch 2.1+
+- A CUDA GPU supported by your PyTorch build for training (the code falls back to CPU
+  otherwise). Full-scale training was run on Kaggle T4 GPUs; see `kaggle/README.md`.
 
 ```bash
-# Clone repository
-cd d:/Projects/GAN
-
-# Install dependencies
+git clone https://github.com/MItrax-Soni/QC-cWGAN-GP.git
+cd QC-cWGAN-GP
 pip install -r requirements.txt
+
+# Dataset: "9 Facial Expressions for YOLO" (Kaggle: aklimarimi/8-facial-expressions-for-yolo).
+# Put archive.zip in data/raw/, or point GAN_DATASET_ZIP at the zip or at the extracted folder
+# that contains "9 Facial Expressions you need/".
+export GAN_DATASET_ZIP=/path/to/archive.zip
 ```
 
-### Running the Full Pipeline via CLI (`main.py`)
+### Running the pipeline via CLI (`main.py`)
 
 ```bash
-# 1. Run full unit test suite (18 tests)
+# Unit tests (dataset-dependent tests are skipped when the dataset is absent)
 python main.py --mode test
 
-# 2. Audit hardware and dataset
-python main.py --mode audit
+# Optional: pre-crop all faces once (much faster training; identical tensors)
+python -m src.data.face_cache --manifest data/splits/train_manifest.csv --output data/processed/train_64.npz
 
-# 3. Train cWGAN-GP model
-python main.py --mode train_wgan --epochs 5 --batch_size 32
+# Train cWGAN-GP on the full training split (resumes automatically; stops cleanly at the time budget)
+python main.py --mode train_wgan --experiment_id cwgan_gp_full --epochs 250 --batch_size 64 \
+    --cache data/processed/train_64.npz --num_workers 4 --time_budget_hours 11
 
-# 4. Run 4-stage adaptive quality filtering
-python main.py --mode filter --checkpoint checkpoints/pilot_5ep/latest.pt
+# Train the baselines
+python main.py --mode train_vae --epochs 50 --batch_size 64
+python main.py --mode train_cgan --epochs 50 --batch_size 64
 
-# 5. Generate synthetic samples for inspection
-python main.py --mode generate --checkpoint checkpoints/pilot_5ep/latest.pt
+# 4-stage quality filtering (default checkpoint: experiments/cwgan_gp_full/checkpoints/latest.pt)
+python main.py --mode filter
 
-# 6. Train downstream ResNet-18 classifier
-python main.py --mode train_classifier --epochs 10 --batch_size 32
+# Inspect samples from a checkpoint
+python main.py --mode generate
 
-# 7. Run comparative evaluation benchmarks
-python main.py --mode evaluate --epochs 5
-
-# 8. Generate ablation study report and chart
+# Benchmarks and ablation (see src/evaluation/run_three_model_benchmark.py and ablation.py)
+python main.py --mode evaluate
 python main.py --mode ablation
-
-# 9. Run 3-architecture comparative benchmark suite (Table 5.1 Replication)
-python main.py --mode compare_all
-
-# 10. Run all core phases end-to-end
-python main.py --mode all
 ```
+
+Missing checkpoints, synthetic data or statistics stop the run with an error; nothing falls
+back to untrained models or placeholder numbers.
 
 ---
 
