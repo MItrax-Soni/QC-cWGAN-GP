@@ -47,7 +47,8 @@ def run_full_comparative_suite(
     figure_name: str = "architecture_accuracy_comparison.png",
     time_budget_hours: float = None,
     include_ablation: bool = False,
-    ablation_dir: str = project_path("data", "synthetic_ablation")
+    ablation_dir: str = project_path("data", "synthetic_ablation"),
+    resume: bool = False
 ) -> pd.DataFrame:
     """
     Executes all 6 classifier benchmarks and generates the complete Table 5.1 report.
@@ -91,14 +92,24 @@ def run_full_comparative_suite(
         regimes = [r for r in regimes if r[3] in regimes_to_run]
 
     import time
+    runs_csv = os.path.join(results_dir, "tables", "benchmark_runs_per_seed.csv")
     runs = []
+    if resume and os.path.isfile(runs_csv):
+        # Keep runs finished by an earlier (time-budget-limited) session; skip them below.
+        runs = pd.read_csv(runs_csv).to_dict(orient="records")
+        print(f"[RESUME] {len(runs)} finished runs loaded from {runs_csv}")
+    done = {(r["Tag"], int(r["Seed"])) for r in runs}
+    n_new = 0
     suite_start = time.time()
     for name, syn_path, trad_aug, exp_tag in regimes:
+        todo = [s for s in seeds if (exp_tag, int(s)) not in done]
+        if not todo:
+            continue
         use_syn = require_file(syn_path, f"Synthetic manifest for '{name}'") if syn_path else None
-        for seed in seeds:
-            if time_budget_hours is not None and runs:
+        for seed in todo:
+            if time_budget_hours is not None and n_new:
                 elapsed = time.time() - suite_start
-                if elapsed + 1.3 * elapsed / len(runs) > time_budget_hours * 3600:
+                if elapsed + 1.3 * elapsed / n_new > time_budget_hours * 3600:
                     print(f"[TIME BUDGET] Skipping {name} seed {seed} and later runs "
                           f"({elapsed / 3600:.2f}h used of {time_budget_hours}h).")
                     break
@@ -136,8 +147,8 @@ def run_full_comparative_suite(
                 "Contempt Recall (%)": res["per_class_recall"]["contempt"] * 100,
                 "Sleepy Recall (%)": res["per_class_recall"]["sleepy"] * 100,
             })
-            pd.DataFrame(runs).round(2).to_csv(
-                os.path.join(results_dir, "tables", "benchmark_runs_per_seed.csv"), index=False)
+            n_new += 1
+            pd.DataFrame(runs).round(2).to_csv(runs_csv, index=False)
 
     runs_df = pd.DataFrame(runs)
     metric_cols = ["Accuracy (%)", "Macro F1 (%)", "Minority Recall (%)", "Contempt Recall (%)", "Sleepy Recall (%)"]

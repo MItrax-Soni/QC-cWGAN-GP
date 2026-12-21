@@ -128,6 +128,24 @@ for prev_syn in find(os.path.join("GAN", "data", "synthetic*"), "previous synthe
     if os.path.isdir(prev_syn) and not os.path.exists(dst):
         shutil.copytree(prev_syn, dst)
         print(f"[resume] restored data/{os.path.basename(prev_syn)}")
+for prev_zip in find("synthetic_data.zip", "previous synthetic data archive"):
+    with zipfile.ZipFile(prev_zip) as z:
+        names = {n.split("/")[0] for n in z.namelist()}
+        if not all(os.path.exists(os.path.join(CODE_DIR, "data", n)) for n in names):
+            z.extractall(os.path.join(CODE_DIR, "data"))
+            print(f"[resume] extracted {sorted(names)} from {prev_zip}")
+
+# Per-seed benchmark runs finished by an earlier session (never from the code archive itself).
+RUNS_CSV = os.path.join(CODE_DIR, "results", "tables", "benchmark_runs_per_seed.csv")
+if os.path.exists(RUNS_CSV):
+    os.remove(RUNS_CSV)
+prev_runs = [p for p in find("benchmark_runs_per_seed.csv", "previous benchmark runs") if "GAN" in p]
+if prev_runs:
+    import pandas as pd
+    best_runs = max(prev_runs, key=lambda p: len(pd.read_csv(p)))
+    os.makedirs(os.path.dirname(RUNS_CSV), exist_ok=True)
+    shutil.copy(best_runs, RUNS_CSV)
+    print(f"[resume] {len(pd.read_csv(RUNS_CSV))} benchmark runs restored from {best_runs}")
 
 summary = {"stages": STAGES, "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"}
 exp = lambda name: os.path.join(CODE_DIR, "experiments", name)  # noqa: E731
@@ -159,26 +177,52 @@ if "synth" in STAGES:
     from src.evaluation import generate_comparative_data as gcd
     wgan_ckpt = os.path.join(exp(WGAN_EXPERIMENT), "checkpoints", "latest.pt")
     data = lambda name: os.path.join(CODE_DIR, "data", name)  # noqa: E731
-    run_adaptive_filtering_pipeline(checkpoint_path=wgan_ckpt, val_cache=cache_path("valid"),
-                                    train_cache=cache_path("train"), output_dir=data("synthetic"))
-    gcd.generate_cwgan_unfiltered_data(checkpoint_path=wgan_ckpt, output_dir=data("synthetic_cwgan_unfiltered"))
-    gcd.generate_vae_synthetic_data(checkpoint_path=os.path.join(exp("vae_full"), "checkpoints", "latest.pt"),
-                                    output_dir=data("synthetic_vae"))
-    gcd.generate_cgan_synthetic_data(checkpoint_path=os.path.join(exp("cgan_full"), "checkpoints", "latest.pt"),
-                                     output_dir=data("synthetic_cgan"))
+    have = lambda name: os.path.isfile(os.path.join(data(name), "synthetic_manifest.csv"))  # noqa: E731
+    if have("synthetic") and have(os.path.join("synthetic_ablation", "stage123")):
+        print("[synth] filtered + ablation sets already present; skipping filtering")
+    else:
+        run_adaptive_filtering_pipeline(checkpoint_path=wgan_ckpt, val_cache=cache_path("valid"),
+                                        train_cache=cache_path("train"), output_dir=data("synthetic"))
+    if not have("synthetic_cwgan_unfiltered"):
+        gcd.generate_cwgan_unfiltered_data(checkpoint_path=wgan_ckpt, output_dir=data("synthetic_cwgan_unfiltered"))
+    if not have("synthetic_vae"):
+        gcd.generate_vae_synthetic_data(checkpoint_path=os.path.join(exp("vae_full"), "checkpoints", "latest.pt"),
+                                        output_dir=data("synthetic_vae"))
+    if not have("synthetic_cgan"):
+        gcd.generate_cgan_synthetic_data(checkpoint_path=os.path.join(exp("cgan_full"), "checkpoints", "latest.pt"),
+                                         output_dir=data("synthetic_cgan"))
+    print(f"[timing] synthetic data ready after {(time.time() - T0) / 3600:.2f}h")
 
 if "bench" in STAGES:
     from src.evaluation.run_three_model_benchmark import run_full_comparative_suite
     df = run_full_comparative_suite(train_cache=cache_path("train"), val_cache=cache_path("valid"),
                                     test_cache=cache_path("test"), num_workers=NUM_WORKERS,
                                     regimes_to_run=BENCH_REGIMES, time_budget_hours=remaining_hours() - 0.25,
-                                    include_ablation=True)
+                                    include_ablation=True, resume=True)
     summary["bench"] = df.to_dict(orient="records")
     from src.evaluation.ablation import generate_ablation_summary
     try:
         summary["ablation"] = generate_ablation_summary().to_dict(orient="records")
     except (FileNotFoundError, ValueError) as e:  # e.g. time budget cut the ablation runs
         print(f"[ablation] not generated: {e}")
+
+# Bundle synthetic images into one archive (keeps the kernel output to a few files) and drop
+# the folders from the output; the next run extracts the archive (see step 4).
+syn_dirs = sorted(d for d in glob.glob(os.path.join(CODE_DIR, "data", "synthetic*")) if os.path.isdir(d))
+if syn_dirs:
+    with zipfile.ZipFile(os.path.join(WORK, "synthetic_data.zip"), "w", zipfile.ZIP_STORED) as z:
+        for d in syn_dirs:
+            for root, _, files in os.walk(d):
+                for fn in files:
+                    full = os.path.join(root, fn)
+                    z.write(full, os.path.relpath(full, os.path.join(CODE_DIR, "data")))
+    for d in syn_dirs:
+        for fn in glob.glob(os.path.join(d, "**", "*.csv"), recursive=True):  # keep manifests readable
+            keep = os.path.join(WORK, "synthetic_manifests", os.path.relpath(fn, os.path.join(CODE_DIR, "data")))
+            os.makedirs(os.path.dirname(keep), exist_ok=True)
+            shutil.copy(fn, keep)
+        shutil.rmtree(d)
+    print(f"[output] synthetic data archived: {[os.path.basename(d) for d in syn_dirs]}")
 
 summary["wall_clock_hours"] = round((time.time() - T0) / 3600, 3)
 with open(os.path.join(WORK, "run_summary.json"), "w") as f:
