@@ -3,6 +3,7 @@
 **Project Title:** GAN-Based Synthetic Data Augmentation for Improving Model Generalization  
 **Domain:** Deep Learning, Generative Adversarial Networks (GANs), Computer Vision, Class Imbalance  
 **Framework:** PyTorch  
+**Status:** Complete (December 2026). Final results are in Section 5; no further training is planned.  
 
 ---
 
@@ -82,7 +83,7 @@ The empirical audit discovered an **imbalance ratio of 13.16:1**, where `happy`,
 1. **Critic-Score Filter** (`src/filtering/critic_filter.py`): Rejects samples falling below class-specific validation score quantiles.
 2. **Feature Similarity Filter** (`src/filtering/similarity_filter.py`): Computes 512-dim normalized feature representations using a pretrained ResNet-18 backbone; keeps a candidate only if its nearest-neighbour cosine similarity to real training faces lies within per-class bounds calibrated on the validation split (low quantile 0.05, high quantile 0.99), rejecting both outliers and near-copies of training images.
 3. **Perceptual Duplicate Filter** (`src/filtering/duplicate_filter.py`): Computes perceptual hashes (pHash) and discards near-duplicates within Hamming distance $\le 6$, both among candidates and against real minority-class training faces.
-4. **Diversity Maximization** (`src/filtering/diversity_filter.py`): Executes greedy facility dispersion in feature space to retain candidates that maximize pairwise Euclidean distance, guaranteeing expansive coverage of minority class modes.
+4. **Diversity Maximization** (`src/filtering/diversity_filter.py`): Executes greedy facility dispersion in feature space to retain candidates that maximize pairwise Euclidean distance, spreading the kept samples across the minority-class feature space.
 
 ---
 
@@ -262,6 +263,6 @@ not used for the reported results.
 
 ## 8. Research Integrity & Verification Guarantees
 
-1. **Zero Data Leakage:** Validation and test splits were never used during GAN training, quality threshold calibration, or feature extraction.
+1. **No Test Leakage:** The test split was never used for GAN training, filter calibration or model selection. The validation split is used only to calibrate the filter thresholds and for classifier early stopping.
 2. **Empirical Ground Truth:** All numbers in `results/tables/` are generated directly from execution, never hardcoded or fabricated.
 3. **Fault Tolerance:** Atomic checkpointing (`latest.pt` with temporary atomic replacement) guarantees zero corrupted checkpoints on abrupt system termination or power loss.
