@@ -162,6 +162,13 @@ the rows differ only in which filter stages were applied. The raw row uses 4,000
    only 1,560 images, so stage 4 had nothing to remove; the "Stages 1+2+3" and "All 4 stages" sets
    differ only in their `contempt` images.
 
+5. **The vanilla cGAN mode-collapsed on the minority classes.** For a fixed class label it
+   ignores most of the noise input: `contempt` samples are nearly one face and `sleepy` has a
+   handful of variants (`results/figures/synthetic_samples_comparison.png`). This was checked
+   with both eval-mode and training-mode (mixed-class batch) sampling, so it is a property of the
+   trained model, not of the generation code. The VAE samples are diverse but blurry; the
+   cWGAN-GP samples are diverse with visible artifacts.
+
 ### 5.5 Deviations from the plan
 
 - cWGAN-GP was trained for 250 epochs, not 1,000 (compute budget); the Wasserstein estimate had
@@ -176,6 +183,7 @@ the rows differ only in which filter stages were applied. The raw row uses 4,000
 - `architecture_accuracy_comparison.png`: all regimes, with seed standard deviation as error bars.
 - `ablation_study_chart.png`: ablation metrics with error bars.
 - `generative_training_curves.png`: cWGAN-GP, VAE and cGAN training curves.
+- `synthetic_samples_comparison.png`: random synthetic `contempt`/`sleepy` samples from each generator.
 - `confusion_matrix_<regime>_seed42.png`: test confusion matrices (seed 42).
 - `class_distribution.png`, `sample_face_crops_grid.png`: dataset overview.
 - Generator samples: `experiments/{cwgan_gp_full,vae_full,cgan_full}/samples/`.
